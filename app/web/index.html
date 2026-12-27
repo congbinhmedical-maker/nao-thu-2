@@ -21,7 +21,7 @@ button.dan{color:var(--red)}
 input,select,textarea{font-size:16px;border:1.5px solid var(--line);background:var(--card);border-radius:10px;padding:10px 12px;width:100%}
 textarea{resize:vertical;min-height:120px;line-height:1.5}
 label{font-weight:600;font-size:14px;display:block;margin:12px 0 4px}
-header{display:flex;flex-direction:column;min-height:clamp(440px,72vh,760px);background:radial-gradient(ellipse at 62% 48%,#0b3a8a 0,#071a44 38%,#050b1a 75%);color:#fff;padding:22px max(5vw,16px) 0;position:relative;overflow:hidden;border-bottom:1px solid var(--line)}
+header{display:flex;flex-direction:column;min-height:clamp(440px,72vh,760px);background:radial-gradient(ellipse at 60% 50%,#0b3a8a 0,#071a44 38%,#050b1a 75%);color:#fff;padding:22px max(5vw,16px) 0;position:relative;overflow:hidden;border-bottom:1px solid var(--line)}
 .brain{position:absolute;inset:0;width:100%;height:100%;cursor:default}
 .top,nav{position:relative}
 .top>div:first-child{max-width:min(460px,40%)}
@@ -97,6 +97,13 @@ code{background:var(--soft);padding:1px 6px;border-radius:4px}
 .lk{min-height:34px;font-size:14px;padding:0 10px}
 .lk.new{border-style:dashed;color:var(--mut)}
 a.btn2{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:10px;border:1.5px solid var(--line);color:var(--ink);text-decoration:none;font-weight:600}
+.aistat{padding:12px 14px;border:1.5px solid var(--line);border-radius:10px;margin:10px 0}
+.aistat .ok{color:#3ddc84}.aistat .off{color:#ffb020}
+.tries{list-style:none;padding:0;display:grid;gap:6px}.tries button{width:100%;text-align:left}
+.upd{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin:14px 0;padding:12px 16px;border-radius:12px;border:1.5px solid #2f8cff;background:rgba(47,140,255,.12)}
+.foot{margin:28px 0 18px;color:var(--mut);font-size:14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.linkb{background:none;border:0;color:var(--acc,#4fc3ff);padding:0;min-height:0;text-decoration:underline;cursor:pointer;font:inherit}
+.sw{display:inline-flex;gap:6px;align-items:center}
 </style>
 </head>
 <body>
@@ -119,6 +126,7 @@ a.btn2{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;bor
 </header>
 
 <main>
+  <div id="upd" aria-live="polite"></div>
   <div id="banner"></div>
 
   <section class="view" id="v-kho">
@@ -139,22 +147,31 @@ a.btn2{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;bor
   <section class="view" id="v-ai" hidden>
     <div class="two">
       <div class="panel">
-        <h2>Cho AI nối vào bộ não</h2>
-        <p class="note">Dùng Basic Memory (miễn phí, mã nguồn mở). AI đọc và ghi thẳng vào thư mục của anh qua MCP. Dữ liệu không rời khỏi máy.</p>
-        <ol class="steps2">
-          <li>Cài <b>uv</b> lên ổ F (1 lần), mở PowerShell và chạy:<pre id="c1">$env:UV_INSTALL_DIR="F:\BoNao-HeThong\uv"; powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"</pre></li>
-          <li>Gắn thư mục bộ não vào Basic Memory (chỉ mục cũng lưu trên ổ F), chạy trong PowerShell:<pre id="c2"></pre></li>
-          <li>Mở Claude Desktop → Settings → Developer → Edit Config, dán đoạn này rồi khởi động lại Claude:<pre id="c3"></pre></li>
-          <li>Thử hỏi Claude: <i>"Tìm trong bộ não quy trình xử lý báo lỗi ghế nha khoa"</i> hoặc <i>"Lưu bài học này vào bộ não, thư mục 3-Tham-khao/Bai-hoc"</i>.</li>
-        </ol>
-        <div class="acts" style="justify-content:flex-start"><button id="cp2">Chép lệnh bước 2</button><button id="cp3">Chép cấu hình bước 3</button></div>
+        <h2>Nối AI trên máy này</h2>
+        <p class="note">AI đọc và ghi thẳng vào Não thứ 2 trên ổ F. Một nút nối tất cả AI đã cài: Claude Desktop, ChatGPT Desktop, Claude Code, Codex, Gemini CLI, Cursor, Windsurf, VS Code, LM Studio.</p>
+        <div id="aiStat" class="aistat" role="status">Đang kiểm tra…</div>
+        <div class="acts" style="justify-content:flex-start">
+          <button id="aiOn">Nối tất cả AI trên máy</button>
+          <button class="ghost" id="aiOff">Gỡ nối</button>
+          <button class="ghost" id="aiOpen">Mở Claude Desktop</button>
+        </div>
+        <p class="note" id="aiMsg" aria-live="polite"></p>
+        <h2 style="margin-top:18px">Hỏi AI thử</h2>
+        <ul class="tries">
+          <li><button class="ghost cp" data-cp="Tìm trong Não thứ 2 cách dùng bộ não">Tìm trong Não thứ 2 cách dùng bộ não</button></li>
+          <li><button class="ghost cp" data-cp="Lưu bài học này vào Não thứ 2, thư mục 3-Tham-khao/Bai-hoc: ">Lưu bài học này vào Não thứ 2…</button></li>
+          <li><button class="ghost cp" data-cp="Tóm tắt cuộc trao đổi này thành quy trình và lưu vào Não thứ 2">Tóm tắt cuộc trao đổi, lưu vào Não thứ 2</button></li>
+          <li><button class="ghost cp" data-cp="Dựa vào Não thứ 2, viết kịch bản tư vấn ghế nha khoa">Dựa vào Não thứ 2, viết kịch bản…</button></li>
+        </ul>
+        <p class="note">Bấm để chép, rồi dán vào AI. Sau khi nối hoặc gỡ: tắt hẳn AI đó (cả biểu tượng góc phải dưới màn hình) rồi mở lại. Lần đầu AI hỏi quyền dùng công cụ, bấm "Always allow". ChatGPT Desktop: nếu chưa thấy, bật Settings → Connectors → Developer mode.</p>
       </div>
       <div class="panel">
-        <h2>AI khác thì sao?</h2>
-        <p><b>Claude Code, Cursor, VS Code, Codex:</b> dùng cùng lệnh MCP <code>uvx basic-memory mcp</code>.</p>
-        <p><b>ChatGPT, Gemini, AI không hỗ trợ MCP:</b> vào Nạp / Xuất, bấm "Gói nạp cho AI", rồi dán vào Project hoặc Gem.</p>
-        <p><b>Obsidian:</b> chọn "Open folder as vault" và trỏ vào đúng thư mục bộ não. Sẽ thấy bản đồ liên kết giữa các ghi chú.</p>
-        <p class="note">Ghi chú có thể nối với nhau bằng cách viết [[Tên ghi chú khác]] trong nội dung. Obsidian và Basic Memory đều hiểu cú pháp này.</p>
+        <h2>Nối tay, AI trên web</h2>
+        <p><b>Cursor:</b> Settings → MCP → Add, dán cấu hình. <button class="ghost cpf" data-f="cursor-mcp.json">Chép cấu hình Cursor</button></p>
+        <p><b>VS Code:</b> tạo file <code>.vscode\mcp.json</code> trong dự án, dán cấu hình. <button class="ghost cpf" data-f="vscode-mcp.json">Chép cấu hình VS Code</button></p>
+                <p><b>ChatGPT, Gemini, claude.ai trên web/điện thoại:</b> các AI này chạy trên máy chủ của hãng nên không với tới máy anh. Vào <b>Nạp / Xuất</b> → "Gói nạp cho AI", rồi dán vào Project hoặc Gem.</p>
+        <p><b>Obsidian:</b> "Open folder as vault" → chọn thư mục <code id="aiRoot"></code>. Dùng chung liên kết [[...]] và thẻ.</p>
+        <div class="acts" style="justify-content:flex-start"><button class="ghost" id="aiFolder">Mở thư mục KetNoiAI</button></div>
       </div>
     </div>
   </section>
@@ -196,6 +213,7 @@ a.btn2{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;bor
       </div>
     </div>
   </section>
+  <footer class="foot"><span id="ver"></span> · <button class="linkb" id="updCheck">Kiểm tra cập nhật</button> · <label class="sw"><input type="checkbox" id="updAuto" checked> Tự cập nhật</label></footer>
 </main>
 
 <dialog id="dlg">
@@ -258,10 +276,32 @@ async function load(){
     [notes,info]=await Promise.all([api('/api/notes'),api('/api/info')]);
     ready=true;$('banner').innerHTML='';
   }catch(e){
-    $('banner').innerHTML='<div class="banner">Không kết nối được phần mềm trên máy. Hãy chạy lại file bonao.py (hoặc CHAY-BO-NAO.bat).</div>';
+    $('banner').innerHTML='<div class="banner">Không kết nối được phần mềm trên máy. Hãy mở lại NaoThu2.exe trong F:\\NaoThu2.</div>';
   }
-  fillFolders();render();renderAI();
+  fillFolders();render();renderAI();renderUpd();
 }
+
+/* ---------- tự cập nhật ---------- */
+function renderUpd(){
+  const u=info.update||{},el=$('upd');
+  $('ver').textContent='Não thứ 2 '+(info.version||'');$('updAuto').checked=info.auto_update!==false;
+  if(u.status==='ready')el.innerHTML=`<div class="upd"><span><b>Có bản mới ${esc(u.latest)}</b> đã tải xong.</span><button class="pri" id="updGo">Khởi động lại để cập nhật</button></div>`;
+  else if(u.status==='full')el.innerHTML=`<div class="upd"><span>${esc(u.msg)}</span><a class="btn2" href="${esc(u.full_url)}" target="_blank" rel="noopener">Tải bản cài ${esc(u.latest)}</a></div>`;
+  else el.innerHTML='';
+  $('updGo')?.addEventListener('click',restartUpd);
+}
+async function restartUpd(){
+  const old=info.version;$('upd').innerHTML='<div class="upd"><span>Đang cập nhật và khởi động lại… (vài giây)</span></div>';
+  try{await api('/api/update',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"action":"restart"}'})}catch{}
+  for(let i=0;i<60;i++){await new Promise(r=>setTimeout(r,1000));try{const j=await (await fetch('/api/info')).json();if(j.version&&j.version!==old){location.reload();return}}catch{}}
+  $('upd').innerHTML='<div class="upd"><span>Chưa khởi động lại được. Đóng cửa sổ đen rồi mở lại NaoThu2.exe.</span></div>';
+}
+$('updCheck').addEventListener('click',async()=>{
+  toast('Đang kiểm tra bản mới…');
+  try{const u=await api('/api/update',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"action":"check"}'});info.update=u;renderUpd();toast(u.msg||(u.status==='latest'?'Đang dùng bản mới nhất':'Xong'))}catch(e){toast(e.message)}
+});
+$('updAuto').addEventListener('change',e=>api('/api/update',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:e.target.checked?'on':'off'})}).then(()=>toast(e.target.checked?'Đã bật tự cập nhật':'Đã tắt tự cập nhật')));
+setInterval(async()=>{try{const j=await (await fetch('/api/info')).json();info.update=j.update;info.version=j.version;renderUpd()}catch{}},60000);
 
 /* ---------- search ---------- */
 function score(n,terms){
@@ -301,12 +341,38 @@ function render(){
   L.innerHTML='<div class="grid">'+res.map(n=>{const t=T(n.type);return `<button class="card" data-id="${esc(n.id)}"><span class="type"><span class="dot" style="background:${t.c}"></span>${esc(t.n)}<span class="fold">${esc(n.folder)}</span></span><h3>${esc(n.title)}</h3><p>${esc(n.desc||n.body)}</p><span class="tags">${n.tags.map(g=>`<span class="tag">#${esc(g)}</span>`).join('')}</span></button>`}).join('')+'</div>';
   if(view==='on')renderReview();
 }
-function renderAI(){
-  const root=info.root||'D:\\BoNao';
-  const sys=(info.drive||'F:')+'\\BoNao-HeThong';
-  $('c2').textContent=`$env:BASIC_MEMORY_CONFIG_DIR="${sys}\\basic-memory"; $env:UV_CACHE_DIR="${sys}\\uv-cache"\nuvx basic-memory project add bo-nao "${root}"\nuvx basic-memory project default bo-nao`;
-  $('c3').textContent=JSON.stringify({mcpServers:{"basic-memory":{command:sys+"\\uv\\uvx.exe",args:["basic-memory","mcp"],env:{BASIC_MEMORY_CONFIG_DIR:sys+"\\basic-memory",UV_CACHE_DIR:sys+"\\uv-cache"}}}},null,2);
+let aiInfo=null;
+async function renderAI(){
+  $('aiRoot').textContent=info.root||'';
+  try{aiInfo=await (await fetch('/api/ai')).json()}catch{aiInfo=null}
+  const st=$('aiStat'),A=aiInfo;
+  let h,ok=false;const apps=(A&&A.apps||[]).filter(x=>x.installed);
+  if(!A||!A.goc)h='<b>Chưa chạy từ bản cài.</b> Cài bằng NaoThu2-CaiDat.exe để dùng nút kết nối.';
+  else if(!A.installed)h='<b>Chưa cài phần Kết nối AI.</b> Chạy lại bản cài và tích mục "Kết nối AI".';
+  else if(!apps.length)h='<b>Chưa thấy AI nào trên máy.</b> Cài Claude Desktop, ChatGPT Desktop, Cursor… rồi bấm "Nối tất cả AI trên máy".';
+  else{ok=apps.some(x=>x.connected);h=apps.map(x=>`<div>${x.connected?'<b class="ok">●</b>':'<b class="off">○</b>'} ${esc(x.name)} <span class="note">${x.connected?'đã nối':'chưa nối'}</span></div>`).join('')}
+  st.innerHTML=h;
+  const can=!!(A&&A.installed&&apps.length);
+  $('aiOn').disabled=!can;$('aiOff').disabled=!(can&&ok);$('aiOpen').disabled=!(A&&A.claude_app);$('aiFolder').disabled=!(A&&A.goc);
+  document.querySelectorAll('.cpf').forEach(b=>b.disabled=!(A&&A.files&&A.files[b.dataset.f]));
 }
+async function aiDo(action,btn){
+  btn.disabled=true;$('aiMsg').textContent='Đang làm…';
+  try{const r=await (await fetch('/api/ai',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action})})).json();
+    $('aiMsg').textContent=r.error||r.msg||'Xong';
+    if(action==='connect'&&r.ok)$('aiMsg').textContent+=' → Tắt hẳn các AI rồi mở lại để dùng.';
+  }catch(e){$('aiMsg').textContent='Lỗi: '+e.message}
+  renderAI();
+}
+$('aiOn').addEventListener('click',e=>aiDo('connect',e.currentTarget));
+$('aiOff').addEventListener('click',e=>aiDo('disconnect',e.currentTarget));
+$('aiOpen').addEventListener('click',e=>aiDo('open-claude',e.currentTarget));
+$('aiFolder').addEventListener('click',e=>aiDo('folder',e.currentTarget));
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('.cp,.cpf');if(!b)return;
+  const t=b.classList.contains('cpf')?aiInfo?.files?.[b.dataset.f]:b.dataset.cp;if(!t)return;
+  try{await navigator.clipboard.writeText(t);toast('Đã chép. Dán vào AI là được.')}catch{toast('Không chép được, hãy chép tay.')}
+});
 
 /* ---------- liên kết kiểu Obsidian: [[Tên ghi chú]] ---------- */
 const linkKey=t=>norm(String(t).split('|')[0].split('#')[0].trim());
@@ -411,7 +477,7 @@ const dz=$('drop');dz.addEventListener('dragover',e=>e.preventDefault());dz.addE
 $('exZip').addEventListener('click',async()=>{try{const r=await api('/api/export',{method:'POST',body:'{}'});toast('Đã xuất: '+r.file);$('exWhere').textContent='Vừa xuất: '+r.file+' ('+Math.round(r.size/1024)+' KB)'}catch(e){toast(e.message)}});
 $('exAI').addEventListener('click',async()=>{const t=toAI(filtered());$('out').value=t;try{await navigator.clipboard.writeText(t);toast('Đã chép gói, dán vào AI là dùng được')}catch(e){toast('Gói đang ở ô bên dưới')}});
 const copy=async id=>{try{await navigator.clipboard.writeText($(id).textContent);toast('Đã chép')}catch(e){toast('Hãy bôi đen và chép tay')}};
-$('cp2').addEventListener('click',()=>copy('c2'));$('cp3').addEventListener('click',()=>copy('c3'));
+
 $('rootBtn').addEventListener('click',async()=>{const r=$('rootNew').value.trim();if(!r)return;try{await api('/api/root',{method:'POST',body:JSON.stringify({root:r})});toast('Đã đổi thư mục');$('rootNew').value='';await load()}catch(e){toast(e.message)}});
 
 /* ---------- 3D brain ---------- */
@@ -447,7 +513,7 @@ window.bnSetKnow=list=>{
   setTimeout(()=>{LPc=window.bnLinks?.()||[]},0);
   NP=Math.min(MAXP,1600+list.length*40);
   list=list.slice(0,500);
-  K=list.map((n,i)=>({n,c:T(n.type).c,r:1.08+((i*37)%40)/100,s:0.25+((i*13)%40)/100,t:(i*2.399)%6.283,tl:((i*0.7)%1.2)-0.6}));
+  K=list.map((n,i)=>({n,c:T(n.type).c,r:0.98+((i*37)%24)/100,s:0.22+((i*13)%30)/100,t:(i*2.399)%6.283,tl:(((i*0.7)%1)-0.5)*0.9}));
 };
 function size(){const r=cv.getBoundingClientRect();dpr=Math.min(2,devicePixelRatio||1);W=r.width;H=r.height;cv.width=W*dpr;cv.height=H*dpr}
 const ro=new ResizeObserver(size);ro.observe(cv);
@@ -455,15 +521,16 @@ const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
 function frame(t){
   if(!W){requestAnimationFrame(frame);return}
   cx.setTransform(dpr,0,0,dpr,0,0);cx.clearRect(0,0,W,H);
-  const wide=W>700,ox=wide?W*0.62:W/2,oy=wide?H*0.47:H*0.54,S=Math.min(wide?W*0.42:W*0.62,H*0.62);if(!still)ang+=0.004;
+  // Cân đối: tính sao cho cả não + vòng chấm (bán kính ~1.3, phóng tối đa 1.33 do phối cảnh) luôn nằm trọn trong khung
+  const wide=W>760,ox=wide?W*0.6:W/2,half=Math.min(H*0.5,wide?Math.min(W*0.4,W-ox):W*0.5)-10,S=half/1.22,oy=H*0.5+0.06*S;if(!still)ang+=0.0035;
   const ca=Math.cos(ang),sa=Math.sin(ang),tilt=0.25,ct=Math.cos(tilt),st=Math.sin(tilt);
-  const pr=(x,y,z)=>{const X=x*ca+z*sa,Z=-x*sa+z*ca;const Y=y*ct-Z*st,Z2=y*st+Z*ct;const f=3/(3+Z2);return[ox+X*S*f,oy-Y*S*f,Z2,f]};
-  const g=cx.createRadialGradient(ox,oy,0,ox,oy,S*1.4);g.addColorStop(0,`rgba(30,110,255,${0.2+0.3*NP/MAXP})`);g.addColorStop(1,'rgba(30,110,255,0)');cx.fillStyle=g;cx.fillRect(0,0,W,H);
+  const pr=(x,y,z)=>{const X=x*ca+z*sa,Z=-x*sa+z*ca;const Y=y*ct-Z*st,Z2=y*st+Z*ct;const f=4/(4+Z2);return[ox+X*S*f,oy-Y*S*f,Z2,f]};
+  const g=cx.createRadialGradient(ox,oy,0,ox,oy,S*1.6);g.addColorStop(0,`rgba(30,110,255,${0.2+0.3*NP/MAXP})`);g.addColorStop(1,'rgba(30,110,255,0)');cx.fillStyle=g;cx.fillRect(0,0,W,H);
   const glow=Math.min(1,0.6+NP/MAXP*0.6),pts=new Array(NP);
   for(let i=0;i<NP;i++){const p=P[i];pts[i]=pr(p[0],p[1],p[2])}
   cx.lineWidth=0.6;cx.strokeStyle=`rgba(90,180,255,${0.10*glow})`;cx.beginPath();
   for(const [i,j] of E){if(i<NP&&j<NP){cx.moveTo(pts[i][0],pts[i][1]);cx.lineTo(pts[j][0],pts[j][1])}}cx.stroke();
-  for(let i=0;i<NP;i++){const p=P[i],[a,b,z,f]=pts[i];const tw=0.55+0.45*Math.sin(t/600+p[3]*20);const al=Math.max(.15,(1-z)*.55)*tw*glow;cx.fillStyle=`rgba(${p[3]>.94?'62,240,138':'130,220,255'},${al})`;cx.fillRect(a,b,1.8*f,1.8*f)}
+  for(let i=0;i<NP;i++){const p=P[i],[a,b,z,f]=pts[i];const tw=0.55+0.45*Math.sin(t/600+p[3]*20);const al=Math.max(.22,(1-z)*.62)*tw*glow;cx.fillStyle=`rgba(${p[3]>.94?'62,240,138':'130,220,255'},${al})`;cx.fillRect(a,b,2*f,2*f)}
   for(const k of K){
     const th=k.t+(still?0:t/1000*k.s);const x=Math.cos(th)*k.r,z=Math.sin(th)*k.r,y=Math.sin(th*1.3)*0.15+k.tl;
     const[a,b,zz,f]=pr(x,y,z);const r=(K.length>60?2.2:3.2)*(zz<0?1.4:1)*f;k.x=a;k.y=b;

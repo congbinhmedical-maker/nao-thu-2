@@ -417,6 +417,225 @@ STORE: Store = None  # type: ignore
 
 
 # ---------------- HTTP ----------------
+
+# ---------- Kết nối AI (Claude Desktop, Cursor, VS Code, Claude Code) ----------
+GOC = APP_DIR.parent if APP_DIR.name.lower() == "phanmem" else None   # F:\NaoThu2 khi chạy bản cài
+AI_NAME = "nao-thu-2"
+
+
+def claude_exe():
+    la = os.environ.get("LOCALAPPDATA")
+    if not la:
+        return None
+    for c in (Path(la) / "AnthropicClaude" / "claude.exe", Path(la) / "Programs" / "Claude" / "Claude.exe"):
+        if c.is_file():
+            return c
+    return None
+
+
+def run_cau_hinh(flag):
+    script = APP_DIR / "cai-dat" / "cau_hinh_ai.py"
+    return subprocess.run([sys.executable, str(script), str(GOC), flag], capture_output=True, text=True,
+                          encoding="utf-8", errors="replace", timeout=60,
+                          creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+
+
+def ai_status():
+    st = {"installed": False, "goc": str(GOC) if GOC else "", "apps": [], "claude_app": bool(claude_exe()),
+          "files": {}}
+    if not GOC:
+        return st
+    st["installed"] = (GOC / "HeThong" / "moi-truong" / "Scripts" / "basic-memory.exe").is_file()
+    kn = GOC / "KetNoiAI"
+    for name in ("claude_desktop_config.json", "cursor-mcp.json", "vscode-mcp.json"):
+        f = kn / name
+        if f.is_file():
+            st["files"][name] = f.read_text("utf-8")
+    try:
+        st["apps"] = json.loads(run_cau_hinh("--status").stdout or "[]")
+    except Exception:
+        pass
+    return st
+
+
+def ai_action(action):
+    if not GOC:
+        raise ValueError("Chỉ dùng được khi chạy từ bản cài (F:\\NaoThu2).")
+    if action == "folder":
+        kn = GOC / "KetNoiAI"
+        kn.mkdir(parents=True, exist_ok=True)
+        if os.name == "nt":
+            os.startfile(str(kn))
+        return {"ok": True, "msg": "Đã mở thư mục " + str(kn)}
+    if action == "open-claude":
+        exe = claude_exe()
+        if not exe:
+            raise ValueError("Không thấy Claude Desktop trên máy. Tải tại claude.ai/download.")
+        subprocess.Popen([str(exe)])
+        return {"ok": True, "msg": "Đang mở Claude Desktop"}
+    flag = {"connect": "--claude", "disconnect": "--go-claude"}.get(action)
+    if not flag:
+        raise ValueError("Thao tác không hợp lệ")
+    if not (GOC / "HeThong" / "moi-truong" / "Scripts" / "basic-memory.exe").is_file():
+        raise ValueError("Chưa cài phần Kết nối AI. Chạy lại bản cài và tích mục Kết nối AI.")
+    r = run_cau_hinh(flag)
+    return {"ok": r.returncode == 0, "msg": (r.stdout + r.stderr).strip()}
+
+
+
+# ---------- Tự cập nhật từ GitHub (chỉ thay phần mềm, KHÔNG đụng dữ liệu) ----------
+REPO = "congbinhmedical-maker/nao-thu-2"
+UPD_DIR = APP_DIR / "_capnhat"          # nằm trong PhanMem trên ổ F
+UPD_READY = UPD_DIR / "moi"
+UPD_FILES = ["bonao.py", "VERSION", "web", "mau-thu-muc", "cai-dat/cau_hinh_ai.py", "cai-dat/cai-dat-ai.cmd"]
+UPD_STATE = {"current": "", "latest": "", "status": "", "msg": "", "full_url": ""}
+SERVER = None
+
+
+def local_version():
+    try:
+        return (APP_DIR / "VERSION").read_text("utf-8").strip() or "0.0.0"
+    except Exception:
+        return "0.0.0"
+
+
+def vtuple(v):
+    return tuple(int(x) if x.isdigit() else 0 for x in re.split(r"[.\-]", str(v).lstrip("v"))[:3])
+
+
+def http_get(url, timeout=20):
+    from urllib.request import Request, urlopen
+    req = Request(url, headers={"User-Agent": "NaoThu2-capnhat", "Accept": "application/vnd.github+json"})
+    with urlopen(req, timeout=timeout) as r:
+        return r.read()
+
+
+def check_update(download=True):
+    """Hỏi GitHub bản mới nhất. Nếu là bản nhẹ thì tải, kiểm SHA-256, giải nén sẵn vào _capnhat/moi."""
+    import hashlib
+    cur = local_version()
+    UPD_STATE.update(current=cur, status="checking", msg="")
+    try:
+        rel = json.loads(http_get(f"https://api.github.com/repos/{REPO}/releases/latest", 8))
+        assets = {a["name"]: a["browser_download_url"] for a in rel.get("assets", [])}
+        full = next((u for n, u in assets.items() if n.endswith(".exe")), rel.get("html_url", ""))
+        if "capnhat.json" not in assets:
+            UPD_STATE.update(status="none", latest=rel.get("tag_name", "").lstrip("v"), full_url=full)
+            return UPD_STATE
+        man = json.loads(http_get(assets["capnhat.json"]))
+        new = man["version"]
+        UPD_STATE.update(latest=new, full_url=full)
+        if vtuple(new) <= vtuple(cur):
+            UPD_STATE.update(status="latest", msg="Đang dùng bản mới nhất")
+            return UPD_STATE
+        if vtuple(cur) < vtuple(man.get("min_full", "0")):
+            UPD_STATE.update(status="full", msg=f"Bản {new} cần cài lại bằng bản cài đầy đủ (có thay đổi thành phần lớn).")
+            return UPD_STATE
+        if (UPD_READY / "VERSION").is_file() and (UPD_READY / "VERSION").read_text("utf-8").strip() == new:
+            UPD_STATE.update(status="ready", msg=f"Bản {new} đã tải xong, khởi động lại để dùng.")
+            return UPD_STATE
+        if not download:
+            UPD_STATE.update(status="available", msg=f"Có bản mới {new}")
+            return UPD_STATE
+        UPD_STATE.update(status="downloading", msg=f"Đang tải bản {new}…")
+        data = http_get(assets[man["zip"]], 120)
+        if hashlib.sha256(data).hexdigest() != man["sha256"]:
+            raise ValueError("Gói cập nhật sai mã kiểm tra, đã bỏ qua.")
+        tmp = UPD_DIR / "dang-tai"
+        shutil.rmtree(tmp, ignore_errors=True)
+        tmp.mkdir(parents=True)
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
+            for m in z.namelist():
+                t = (tmp / m).resolve()
+                if tmp.resolve() not in t.parents and t != tmp.resolve():
+                    raise ValueError("Gói cập nhật không hợp lệ")
+            z.extractall(tmp)
+        for need in ("bonao.py", "VERSION", "web/index.html"):
+            if not (tmp / need).is_file():
+                raise ValueError("Gói cập nhật thiếu " + need)
+        shutil.rmtree(UPD_READY, ignore_errors=True)
+        tmp.rename(UPD_READY)
+        UPD_STATE.update(status="ready", msg=f"Bản {new} đã tải xong, khởi động lại để dùng.")
+    except Exception as e:
+        UPD_STATE.update(status="error", msg="Không kiểm tra được bản mới: " + str(e)[:200])
+    return UPD_STATE
+
+
+def backup_before_update(keep=3):
+    """Sao lưu nguyên thư mục dữ liệu ra Xuat/_SaoLuu trước khi cập nhật. Cập nhật không bao giờ ghi vào DuLieu."""
+    try:
+        root = Path(load_config().get("root") or default_root())
+        if not root.is_dir():
+            return True   # chưa có dữ liệu thì không có gì để mất
+        dst = export_dir(root) / "_SaoLuu"
+        dst.mkdir(parents=True, exist_ok=True)
+        f = dst / f"truoc-cap-nhat_{local_version()}_{datetime.now().strftime('%Y%m%d-%H%M%S')}.zip"
+        with zipfile.ZipFile(f, "w", zipfile.ZIP_DEFLATED) as z:
+            for p in root.rglob("*"):
+                if p.is_file() and "_tam" not in p.relative_to(root).parts:
+                    z.write(p, p.relative_to(root).as_posix())
+        with zipfile.ZipFile(f) as z:          # kiểm tra file sao lưu đọc lại được
+            if z.testzip() is not None:
+                return False
+        for old in sorted(dst.glob("truoc-cap-nhat_*.zip"))[:-keep]:
+            old.unlink()
+        print("Đã sao lưu dữ liệu:", f)
+        return True
+    except Exception as e:
+        print("Lỗi sao lưu:", e)
+        return False
+
+
+def apply_staged():
+    """Chạy lúc khởi động: nếu có bản mới đã tải sẵn thì thay vào. Trả về True nếu đã thay."""
+    if not (UPD_READY / "VERSION").is_file():
+        return False
+    if not backup_before_update():
+        print("Không sao lưu được dữ liệu nên CHƯA cập nhật (an toàn trước hết).")
+        return False
+    old = UPD_DIR / "ban-cu"
+    shutil.rmtree(old, ignore_errors=True)
+    old.mkdir(parents=True)
+    try:
+        for rel in UPD_FILES:
+            src, dst = UPD_READY / rel, APP_DIR / rel
+            if not src.exists():
+                continue
+            if dst.exists():
+                (old / rel).parent.mkdir(parents=True, exist_ok=True)
+                shutil.move(str(dst), str(old / rel))
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.move(str(src), str(dst))
+    except Exception as e:   # lỗi giữa chừng: trả lại bản cũ
+        print("Cập nhật lỗi, trả lại bản cũ:", e)
+        for rel in UPD_FILES:
+            if (old / rel).exists():
+                if (APP_DIR / rel).is_dir():
+                    shutil.rmtree(APP_DIR / rel, ignore_errors=True)
+                elif (APP_DIR / rel).exists():
+                    (APP_DIR / rel).unlink()
+                shutil.move(str(old / rel), str(APP_DIR / rel))
+        return False
+    shutil.rmtree(UPD_READY, ignore_errors=True)
+    print("Đã cập nhật lên bản", local_version())
+    return True
+
+
+def relaunch(extra=()):
+    """Mở lại Não thứ 2 bằng mã mới, dùng chung cửa sổ đen hiện tại."""
+    args = [a for a in sys.argv[1:] if a != "--restart"] + list(extra)
+    subprocess.Popen([sys.executable, str(APP_DIR / "bonao.py")] + args)
+
+
+def auto_update_loop():
+    if not GOC or load_config().get("tu_cap_nhat") is False:
+        return
+    time.sleep(5)
+    while True:
+        check_update(download=True)
+        time.sleep(6 * 3600)
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
@@ -456,7 +675,10 @@ class Handler(BaseHTTPRequestHandler):
             if u.path == "/api/info":
                 return self.send(200, {"root": str(STORE.root), "folders": STORE.folders(), "drive": DRIVE,
                                        "export": str(export_dir(STORE.root)),
-                                       "today": date.today().isoformat()})
+                                       "today": date.today().isoformat(), "version": local_version(), "auto_update": load_config().get("tu_cap_nhat") is not False,
+                                       "update": UPD_STATE})
+            if u.path == "/api/ai":
+                return self.send(200, ai_status())
             path = "index.html" if u.path in ("/", "") else u.path.lstrip("/")
             f = (WEB_DIR / path).resolve()
             if WEB_DIR not in f.parents or not f.is_file():
@@ -484,6 +706,27 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send(200, {"file": str(f), "size": f.stat().st_size})
                 if u.path == "/api/import":
                     return self.send(200, STORE.import_files(d.get("files", []), d.get("target", "")))
+                if u.path == "/api/ai":
+                    return self.send(200, ai_action(d.get("action", "")))
+                if u.path == "/api/update":
+                    act = d.get("action", "check")
+                    if act == "check":
+                        return self.send(200, check_update(download=True))
+                    if act == "restart":
+                        if not (UPD_READY / "VERSION").is_file():
+                            raise ValueError("Chưa có bản mới đã tải.")
+                        self.send(200, {"ok": True})
+                        def bye():
+                            time.sleep(0.5)
+                            relaunch(["--restart", "--no-browser"])   # bản mới tự chờ cổng trống
+                            SERVER.server_close()
+                            os._exit(0)
+                        threading.Thread(target=bye, daemon=True).start()
+                        return
+                    if act in ("on", "off"):
+                        cfg = load_config(); cfg["tu_cap_nhat"] = act == "on"; save_config(cfg)
+                        return self.send(200, {"ok": True})
+                    raise ValueError("Thao tác không hợp lệ")
                 if u.path == "/api/root":
                     root = Path(d.get("root", "")).expanduser()
                     if not str(d.get("root", "")).strip():
@@ -491,7 +734,7 @@ class Handler(BaseHTTPRequestHandler):
                     check_root(d.get("root", ""))
                     prepare_root(root)
                     STORE = Store(root)
-                    save_config({"root": str(STORE.root)})
+                    save_config({**load_config(), "root": str(STORE.root)})
                     return self.send(200, {"root": str(STORE.root)})
             return self.send(404, {"error": "Không có"})
         except ValueError as e:
@@ -534,12 +777,17 @@ def open_ui(url):
 
 
 def main():
-    global STORE
+    global STORE, SERVER
     ap = argparse.ArgumentParser(description="Não thứ 2")
     ap.add_argument("--root", help="Thư mục lưu kiến thức, ví dụ D:\\BoNao")
     ap.add_argument("--port", type=int, default=8765)
     ap.add_argument("--no-browser", action="store_true")
+    ap.add_argument("--restart", action="store_true", help=argparse.SUPPRESS)
     a = ap.parse_args()
+
+    if apply_staged():          # có bản mới đã tải sẵn -> thay vào rồi chạy mã mới
+        relaunch(["--restart"] if a.restart else [])
+        return
 
     if os.name == "nt" and PureWindowsPath(str(APP_DIR)).drive.upper() != DRIVE:
         print(f"Lưu ý: phần mềm đang nằm ở {APP_DIR}. Nên chép cả thư mục phần mềm sang ổ {DRIVE} (ví dụ {DRIVE}\\PhanMem).")
@@ -565,18 +813,26 @@ def main():
     root = Path(root).expanduser()
     prepare_root(root)
     STORE = Store(root)
-    save_config({"root": str(STORE.root)})
+    save_config({**load_config(), "root": str(STORE.root)})
 
     url = f"http://localhost:{a.port}"
-    try:
-        srv = ThreadingHTTPServer(("127.0.0.1", a.port), Handler)
-    except OSError:
+    srv = None
+    for _ in range(40 if a.restart else 1):   # khởi động lại: chờ bản cũ nhả cổng
+        try:
+            srv = ThreadingHTTPServer(("127.0.0.1", a.port), Handler)
+            break
+        except OSError:
+            time.sleep(0.5)
+    if srv is None:
         # Đã có một cửa sổ Não thứ 2 đang chạy: chỉ mở lại trình duyệt
         print(f"Não thứ 2 đang chạy sẵn. Mở {url}")
         if not a.no_browser:
             open_ui(url)
         return
-    print(f"Não thứ 2 đang chạy: {url}\nThư mục lưu: {STORE.root}\nBấm Ctrl+C để tắt.")
+    SERVER = srv
+    UPD_STATE["current"] = local_version()
+    threading.Thread(target=auto_update_loop, daemon=True).start()
+    print(f"Não thứ 2 {local_version()} đang chạy: {url}\nThư mục lưu: {STORE.root}\nĐóng cửa sổ này là tắt Não thứ 2.")
     if not a.no_browser:
         threading.Timer(0.8, lambda: open_ui(url)).start()
     try:

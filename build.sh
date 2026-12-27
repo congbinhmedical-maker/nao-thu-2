@@ -79,9 +79,25 @@ print('Mô hình OK (offline), số chiều', len(v[0]))"
 if find "$B/fastembed_cache" -type l | grep -q .; then echo "LỖI: còn symlink"; exit 1; fi
 
 echo "== 6. Biên dịch NaoThu2.exe và bản cài"
+printf "%s\n" "$VERSION" > "$B/VERSION"
 sed -i 's/\r*$/\r/' installer/cai-dat-ai.cmd   # file .cmd phải xuống dòng kiểu Windows (CRLF)
 (cd installer && makensis -V2 -DBUILD="../$B" launcher.nsi)
 (cd installer && makensis -V2 -DBUILD="../$B" -DAPP="../app" -DVERSION="$VERSION" NaoThu2.nsi)
 
-ls -lh "dist/NaoThu2-CaiDat-$VERSION.exe"
+echo "== 7. Gói cập nhật nhỏ (phần mềm tự tải khi có bản mới)"
+U="$B/capnhat"; rm -rf "$U"; mkdir -p "$U/cai-dat"
+cp app/bonao.py "$B/VERSION" "$U/"; cp -r app/web app/mau-thu-muc "$U/"
+cp installer/cau_hinh_ai.py installer/cai-dat-ai.cmd "$U/cai-dat/"
+find "$U" -name __pycache__ -prune -exec rm -rf {} +
+Z="NaoThu2-CapNhat-$VERSION.zip"
+(cd "$U" && rm -f "../$Z" && zip -qr -X "../$Z" .) && mv "$B/$Z" dist/
+python3 - "$VERSION" "$Z" "$(tr -d ' \r\n' < installer/BAN-DAY-DU-TOI-THIEU)" <<'PY'
+import hashlib, json, sys
+v, z, mf = sys.argv[1:4]
+h = hashlib.sha256(open("dist/" + z, "rb").read()).hexdigest()
+json.dump({"version": v, "zip": z, "sha256": h, "min_full": mf}, open("dist/capnhat.json", "w"), indent=2)
+print("capnhat.json:", v, z, h[:12], "min_full", mf)
+PY
+
+ls -lh "dist/NaoThu2-CaiDat-$VERSION.exe" "dist/$Z"
 sha256sum "dist/NaoThu2-CaiDat-$VERSION.exe" | tee "dist/NaoThu2-CaiDat-$VERSION.sha256"

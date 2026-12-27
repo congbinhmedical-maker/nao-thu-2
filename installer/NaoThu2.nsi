@@ -54,6 +54,7 @@ Section "Não thứ 2 (bắt buộc)" SecMain
   SectionIn RO
   SetOutPath "$INSTDIR\PhanMem"
   File "${APP}\bonao.py"
+  File "${BUILD}\VERSION"
   File /r "${APP}\web"
   File /r "${APP}\mau-thu-muc"
   SetOutPath "$INSTDIR\PhanMem\python"
@@ -87,7 +88,7 @@ Section "Kết nối AI: Basic Memory, tìm theo ý nghĩa 5 ngôn ngữ, đổi
     MessageBox MB_ICONEXCLAMATION "Phần Kết nối AI chưa cài xong. Xem $INSTDIR\HeThong\cai-dat-ai.log và gửi cho người hỗ trợ.$\r$\nPhần mềm chính vẫn dùng được."
 SectionEnd
 
-Section "Tự nối Claude Desktop (sửa 1 file cấu hình của Claude ở ổ C, có sao lưu)" SecClaude
+Section "Tự nối các AI trên máy: Claude, ChatGPT, Cursor... (sửa file cấu hình của AI ở ổ C, có sao lưu)" SecClaude
   nsExec::ExecToLog '"$INSTDIR\PhanMem\python\python.exe" "$INSTDIR\PhanMem\cai-dat\cau_hinh_ai.py" "$INSTDIR" --claude'
   Pop $0
 SectionEnd
@@ -98,8 +99,8 @@ SectionEnd
 
 !insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
   !insertmacro MUI_DESCRIPTION_TEXT ${SecMain} "Phần mềm, Python riêng và mẫu thư mục PARA. Dữ liệu ở ${DRIVE}\NaoThu2\DuLieu."
-  !insertmacro MUI_DESCRIPTION_TEXT ${SecAI} "Cho Claude, Cursor, VS Code đọc và ghi vào Não thứ 2. Tìm theo ý nghĩa tiếng Việt, Anh, Trung, Hàn, Nhật. Tự đổi Word, PDF, Excel, PowerPoint sang Markdown."
-  !insertmacro MUI_DESCRIPTION_TEXT ${SecClaude} "Thêm Não thứ 2 vào Claude Desktop. Bản sao lưu cấu hình cũ để ở ${DRIVE}\NaoThu2\KetNoiAI\ban-sao."
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecAI} "Cho Claude, ChatGPT, Cursor, VS Code... đọc và ghi vào Não thứ 2. Tìm theo ý nghĩa tiếng Việt, Anh, Trung, Hàn, Nhật. Tự đổi Word, PDF, Excel, PowerPoint sang Markdown."
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecClaude} "Nối Não thứ 2 vào mọi AI đã cài: Claude Desktop, ChatGPT Desktop, Claude Code, Codex, Gemini CLI, Cursor, Windsurf, VS Code, LM Studio. Sao lưu cấu hình cũ ở ${DRIVE}\NaoThu2\KetNoiAI\ban-sao."
   !insertmacro MUI_DESCRIPTION_TEXT ${SecDesk} "Tạo lối tắt trên màn hình. Bỏ chọn nếu muốn tuyệt đối không ghi gì ra ổ C."
 !insertmacro MUI_FUNCTION_DESCRIPTION_END
 

@@ -20,7 +20,7 @@ F:\NaoThu2\
 3. Chọn các phần cần cài:
    - **Não thứ 2** (bắt buộc).
    - **Kết nối AI:** Basic Memory, tìm theo ý nghĩa 5 ngôn ngữ, tự đổi Word/PDF/Excel sang Markdown. *Nên chọn.*
-   - **Tự nối Claude Desktop:** sửa 1 file cấu hình của Claude (file này Claude luôn để ở ổ C), có sao lưu bản cũ vào `F:\NaoThu2\KetNoiAI\ban-sao`.
+   - **Tự nối các AI trên máy:** Claude Desktop, ChatGPT Desktop, Claude Code, Codex, Gemini CLI, Cursor, Windsurf, VS Code, LM Studio. Sửa file cấu hình của AI (các AI luôn để file này ở ổ C), có sao lưu bản cũ vào `F:\NaoThu2\KetNoiAI\ban-sao`.
    - **Lối tắt Desktop:** mặc định *không chọn*, vì lối tắt nằm ở ổ C.
 4. Bấm "Mở Não thứ 2 ngay". Trình duyệt mở `http://localhost:8765`, sẽ có một cửa sổ đen thu nhỏ ở thanh tác vụ. **Đóng cửa sổ đen đó là tắt Não thứ 2.**
 
@@ -52,8 +52,9 @@ Có 7 loại ghi chú: kiến thức · quy trình · bài học · prompt · ý
 
 ## 4. Kết nối AI
 
-- **Claude Desktop:** bản cài đã tự nối. Mở Claude và hỏi: *"Tìm trong Não thứ 2 quy trình xử lý báo lỗi ghế"*, hoặc *"Lưu bài học này vào Não thứ 2"*.
-- **Cursor, VS Code, Claude Code:** dùng file cấu hình có sẵn trong `F:\NaoThu2\KetNoiAI`.
+- **Tab "Kết nối AI"** trong phần mềm: xem AI nào đã nối, bấm **Nối tất cả AI trên máy** hoặc **Gỡ nối**. Cài thêm AI mới thì bấm Nối lại.
+- Sau khi nối: tắt hẳn AI đó rồi mở lại. Hỏi: *"Tìm trong Não thứ 2 quy trình xử lý báo lỗi ghế"*, hoặc *"Lưu bài học này vào Não thứ 2"*.
+- **ChatGPT Desktop:** nếu chưa thấy, bật Settings → Connectors → Developer mode.
 - **ChatGPT, Gemini:** **Nạp / Xuất** → **Gói nạp cho AI**, rồi dán vào Project hoặc Gem.
 - **Tìm theo ý nghĩa đa ngôn ngữ:** hỏi bằng tiếng Việt vẫn ra ghi chú tiếng Anh, Trung, Hàn, Nhật, và ngược lại.
 
@@ -63,23 +64,31 @@ Có 7 loại ghi chú: kiến thức · quy trình · bài học · prompt · ý
   *Lưu ý:* Obsidian tự cài vào ổ C và nhớ danh sách vault ở ổ C. Kiến thức vẫn nằm trên ổ F.
 - **Notion, Confluence, Wiki.js, GitHub Wiki:** xuất từ các wiki đó ra Markdown hoặc HTML, rồi nạp cả thư mục vào Não thứ 2. Chiều ngược lại: thư mục `DuLieu` chính là Markdown chuẩn, các wiki đó nạp vào được.
 
-## 6. Chuyển sang máy khác
+## 6. Tự cập nhật
+
+- Mỗi lần mở và cứ 6 tiếng, phần mềm tự hỏi GitHub có bản mới không. Có thì tự tải gói nhỏ (vài trăm KB) và kiểm tra mã an toàn.
+- Lần mở sau tự dùng bản mới. Muốn dùng ngay: bấm **Khởi động lại để cập nhật** trên thanh thông báo.
+- **Dữ liệu không bị đụng tới:** cập nhật chỉ thay file trong `PhanMem`. Trước mỗi lần cập nhật còn tự sao lưu toàn bộ `DuLieu` vào `F:\NaoThu2\Xuat\_SaoLuu` (giữ 3 bản gần nhất). Bản phần mềm cũ cũng được giữ lại để phòng lỗi.
+- Tắt tự cập nhật: bỏ tích **Tự cập nhật** ở cuối trang.
+- Chỉ khi có thay đổi thành phần lớn (Python, Basic Memory) mới phải tải bản cài đầy đủ. Phần mềm sẽ báo kèm nút tải.
+
+## 7. Chuyển sang máy khác
 
 Chép nguyên thư mục `F:\NaoThu2` sang ổ F của máy mới, rồi chạy lại bản cài (dữ liệu cũ không bị ghi đè) để nối lại Claude Desktop. Hoặc tải bản cài mới nhất từ GitHub (mục Releases) và cài như bình thường.
 
-## 7. Những gì vẫn nằm ngoài ổ F (không tránh được)
+## 8. Những gì vẫn nằm ngoài ổ F (không tránh được)
 
 - Windows, trình duyệt, Claude Desktop, Obsidian: phần mềm hệ thống, tự cài vào ổ C.
-- File cấu hình của Claude Desktop: chỉ ghi lệnh mở Não thứ 2, không chứa kiến thức.
+- File cấu hình của các AI: chỉ ghi lệnh mở Não thứ 2, không chứa kiến thức.
 - Lối tắt Desktop, nếu anh chọn.
 
-## 8. Bảo mật
+## 9. Bảo mật
 
 - Chỉ mở cổng trên chính máy (127.0.0.1). Máy khác trong mạng không vào được.
-- Không gửi dữ liệu ra Internet. Chỉ phần ghi chú anh cho AI đọc mới được gửi tới AI đó.
+- Không gửi dữ liệu ra Internet. Chỉ hỏi GitHub để kiểm tra bản mới. Chỉ phần ghi chú anh cho AI đọc mới được gửi tới AI đó.
 - Không lưu mật khẩu, số tài khoản hay thông tin cá nhân khách hàng.
 
-## 9. Khi có lỗi
+## 10. Khi có lỗi
 
 - Phần Kết nối AI lỗi: gửi file `F:\NaoThu2\HeThong\cai-dat-ai.log` cho người hỗ trợ.
 - Mở không lên: chạy lại bản cài (dữ liệu không mất).

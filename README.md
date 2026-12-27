@@ -12,7 +12,9 @@ Kho kiến thức cá nhân ("bộ não thứ hai") chạy trên máy Windows. M
 - Nạp file và cả thư mục. Word, PDF, Excel, PowerPoint, HTML, CSV, EPUB tự chuyển sang Markdown (MarkItDown). Skill giữ nguyên thư mục.
 - Tìm không dấu. Qua AI thì tìm được theo ý nghĩa bằng tiếng Việt, Anh, Trung, Hàn, Nhật (mô hình `paraphrase-multilingual-MiniLM-L12-v2`).
 - Ôn tập ngắt quãng. Xuất toàn bộ ra .zip, xuất "gói nạp cho AI".
-- Basic Memory MCP: Claude Desktop, Cursor, VS Code, Claude Code đọc và ghi trực tiếp.
+- Basic Memory MCP: 1 nút nối Claude Desktop, ChatGPT Desktop, Claude Code, Codex, Gemini CLI, Cursor, Windsurf, VS Code, LM Studio.
+- Tự cập nhật từ GitHub Releases (gói nhỏ `NaoThu2-CapNhat-*.zip` + `capnhat.json` có SHA-256). Sao lưu dữ liệu trước mỗi lần cập nhật, giữ 3 bản. Đổi thành phần lớn thì tăng `installer/BAN-DAY-DU-TOI-THIEU` để bắt cài lại bản đầy đủ.
+- GitHub chỉ giữ 3 bản phát hành mới nhất.
 - Chỉ cho lưu trên ổ F (đổi bằng biến `BONAO_DRIVE`).
 
 ## Cấu trúc kho mã

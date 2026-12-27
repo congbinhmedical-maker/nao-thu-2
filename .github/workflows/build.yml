@@ -34,6 +34,7 @@ jobs:
         with:
           name: NaoThu2-CaiDat-${{ env.VER }}
           path: dist/*
+          retention-days: 1   # bản chính đã nằm ở Releases, không giữ bản sao tốn dung lượng
       - name: Dang Release
         uses: softprops/action-gh-release@v2
         with:
@@ -43,3 +44,13 @@ jobs:
           files: dist/*
           body_path: RELEASE.md
           make_latest: true
+      - name: Chi giu 3 ban phat hanh moi nhat (xoa ban cu)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release list -R "$GITHUB_REPOSITORY" --limit 100 --json tagName,createdAt \
+            --jq 'sort_by(.createdAt) | reverse | .[3:] | .[].tagName' |
+          while read -r t; do
+            echo "Xoa ban cu: $t"
+            gh release delete "$t" -R "$GITHUB_REPOSITORY" --cleanup-tag -y
+          done
