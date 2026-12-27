@@ -512,6 +512,27 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(400, {"error": str(e)})
 
 
+def open_ui(url):
+    """Mở giao diện thành cửa sổ riêng như phần mềm (không thanh địa chỉ, không tab).
+    Dùng Edge (có sẵn trên Windows 10/11) hoặc Chrome ở chế độ --app; không có thì mở trình duyệt thường."""
+    if os.name == "nt":
+        cands = []
+        for env in ("PROGRAMFILES(X86)", "PROGRAMFILES", "LOCALAPPDATA"):
+            base = os.environ.get(env)
+            if base:
+                cands += [Path(base) / "Microsoft/Edge/Application/msedge.exe",
+                          Path(base) / "Google/Chrome/Application/chrome.exe"]
+        for exe in cands:
+            if exe.is_file():
+                try:
+                    subprocess.Popen([str(exe), f"--app={url}", "--window-size=1400,900"],
+                                     creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+                    return
+                except OSError:
+                    pass
+    webbrowser.open(url)
+
+
 def main():
     global STORE
     ap = argparse.ArgumentParser(description="Não thứ 2")
@@ -553,11 +574,11 @@ def main():
         # Đã có một cửa sổ Não thứ 2 đang chạy: chỉ mở lại trình duyệt
         print(f"Não thứ 2 đang chạy sẵn. Mở {url}")
         if not a.no_browser:
-            webbrowser.open(url)
+            open_ui(url)
         return
     print(f"Não thứ 2 đang chạy: {url}\nThư mục lưu: {STORE.root}\nBấm Ctrl+C để tắt.")
     if not a.no_browser:
-        threading.Timer(0.8, lambda: webbrowser.open(url)).start()
+        threading.Timer(0.8, lambda: open_ui(url)).start()
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
