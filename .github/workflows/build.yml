@@ -1,0 +1,35 @@
+name: Dong goi ban cai Windows
+
+on:
+  push:
+    tags: ["v*"]          # đẩy tag v1.0.1 -> tự đóng gói và đăng Release
+  workflow_dispatch:       # hoặc bấm "Run workflow" trên tab Actions
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Cai NSIS
+        run: sudo apt-get update -q && sudo apt-get install -y -q nsis
+      - name: Dong goi
+        run: |
+          VER="${GITHUB_REF_NAME#v}"
+          [[ "$GITHUB_REF_TYPE" == "tag" ]] || VER="0.0.${GITHUB_RUN_NUMBER}"
+          ./build.sh "$VER"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NaoThu2-CaiDat
+          path: dist/*
+      - name: Dang Release
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          body_path: RELEASE.md
