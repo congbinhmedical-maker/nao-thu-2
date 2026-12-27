@@ -27,7 +27,8 @@ installer/cai-dat-ai.cmd   cài Basic Memory + MarkItDown offline khi cài đặ
 installer/cau_hinh_ai.py   cấu hình Basic Memory, nối Claude Desktop
 installer/requirements.in  gói Python đi kèm
 build.sh                đóng gói (Linux / GitHub Actions)
-.github/workflows/build.yml  tự đóng gói khi đẩy tag v*
+.github/workflows/build.yml  tự đóng gói khi đẩy lên main
+VERSION                 số phiên bản
 ```
 
 ## Chạy thử khi phát triển
@@ -43,7 +44,7 @@ sudo apt-get install -y nsis
 ./build.sh 1.0.0        # -> dist/NaoThu2-CaiDat-1.0.0.exe
 ```
 
-Ra bản mới trên GitHub: sửa mã → commit → `git tag v1.0.1 && git push --tags`. GitHub Actions tự đóng gói và đăng file `.exe` lên Releases.
+Ra bản mới trên GitHub: sửa mã, tăng số trong file `VERSION` (ví dụ `1.0.1`), rồi đẩy lên `main`. GitHub Actions tự đóng gói và đăng file `.exe` lên Releases (khoảng 10 phút).
 
 Script kiểm tra đủ 100% gói Python cho Windows, kiểm tra mô hình chạy được không cần mạng, kiểm tra không còn symlink. Thiếu thứ gì là dừng, không ra bản cài lỗi.
 

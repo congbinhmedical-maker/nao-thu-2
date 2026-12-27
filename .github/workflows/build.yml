@@ -1,12 +1,19 @@
 name: Dong goi ban cai Windows
 
+# Sửa số trong file VERSION rồi đẩy lên main -> GitHub tự đóng gói
+# và đăng bản cài vào mục Releases (tag vX.Y.Z được tạo tự động).
 on:
   push:
-    tags: ["v*"]          # đẩy tag v1.0.1 -> tự đóng gói và đăng Release
-  workflow_dispatch:       # hoặc bấm "Run workflow" trên tab Actions
+    branches: [main]
+    paths-ignore: ["**.md"]
+  workflow_dispatch:
 
 permissions:
   contents: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -20,16 +27,19 @@ jobs:
         run: sudo apt-get update -q && sudo apt-get install -y -q nsis
       - name: Dong goi
         run: |
-          VER="${GITHUB_REF_NAME#v}"
-          [[ "$GITHUB_REF_TYPE" == "tag" ]] || VER="0.0.${GITHUB_RUN_NUMBER}"
+          VER="$(tr -d ' \r\n' < VERSION)"
+          echo "VER=$VER" >> "$GITHUB_ENV"
           ./build.sh "$VER"
       - uses: actions/upload-artifact@v4
         with:
-          name: NaoThu2-CaiDat
+          name: NaoThu2-CaiDat-${{ env.VER }}
           path: dist/*
       - name: Dang Release
-        if: github.ref_type == 'tag'
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: v${{ env.VER }}
+          target_commitish: ${{ github.sha }}
+          name: Não thứ 2 v${{ env.VER }}
           files: dist/*
           body_path: RELEASE.md
+          make_latest: true
