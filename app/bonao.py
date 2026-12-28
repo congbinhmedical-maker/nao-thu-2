@@ -186,6 +186,12 @@ def type_of_folder(folder: str) -> str:
     return "kien-thuc"
 
 
+def folder_of_type(t) -> str:
+    return {"bai-hoc": "3-Tham-khao/Bai-hoc", "quy-trinh": "3-Tham-khao/Quy-trinh-SOP", "prompt": "3-Tham-khao/Prompt-AI",
+            "y-tuong": "3-Tham-khao/Y-tuong", "kien-thuc": "3-Tham-khao/Kien-thuc", "dna": DNA_DIR,
+            "skill": SKILL_DIR}.get(str(t or "").replace("_", "-"), INBOX)
+
+
 class Store:
     def __init__(self, root):
         self.root = Path(root).resolve()
@@ -403,7 +409,7 @@ class Store:
                         continue
                     self.save({"title": t, "type": n.get("type"), "tags": n.get("tags") or [],
                                "source": n.get("source", ""), "body": n.get("body", ""),
-                               "folder": n.get("folder") or INBOX})
+                               "folder": n.get("folder") or target or folder_of_type(n.get("type"))})
                     have.add(t.lower()); added += 1
                 continue
             meta, body = parse_note(content)
