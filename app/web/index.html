@@ -239,10 +239,12 @@ a.btn2{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;bor
         <h2>Thư mục lưu trữ</h2>
         <p class="note">Đang lưu tại:</p>
         <p><b id="rootNow">…</b></p>
-        <label for="rootNew">Chuyển sang thư mục khác, chỉ trên ổ F (ví dụ F:\TriThuc\BoNao). Thư mục trống sẽ được tạo sẵn cấu trúc PARA.</label>
+        <div id="rootFixed" hidden><p class="note">Dữ liệu chỉ nằm ở <b>một chỗ duy nhất</b> này. Phần mềm nằm ở PhanMem, file xuất và sao lưu ở Xuat, cùng trong F:\NaoThu2.</p>
+          <div class="acts"><button id="openData">Mở thư mục dữ liệu</button><button id="openExport">Mở thư mục xuất</button></div></div>
+        <div id="rootFree"><label for="rootNew">Chuyển sang thư mục khác, chỉ trên ổ F (ví dụ F:\TriThuc\BoNao). Thư mục trống sẽ được tạo sẵn cấu trúc PARA.</label>
         <input id="rootNew" placeholder="F:\BoNao">
         <p class="note">Muốn mang cả dữ liệu cũ theo: tắt phần mềm, chép nguyên thư mục cũ sang chỗ mới, rồi chọn chỗ mới ở đây.</p>
-        <div class="acts"><button id="rootBtn">Đổi thư mục</button></div>
+        <div class="acts"><button id="rootBtn">Đổi thư mục</button></div></div>
       </div>
     </div>
   </section>
@@ -431,7 +433,7 @@ function fillFolders(){
   $('ff').value=keep;
   $('target').innerHTML='<option value="">Tự nhận diện (mặc định vào 0-Hop-thu)</option>'+info.folders.filter(f=>!f.startsWith('3-Tham-khao/Skill-AI/')).map(f=>`<option value="${esc(f)}">${esc(f)}</option>`).join('');
   $('fFolder').innerHTML=info.folders.map(f=>`<option value="${esc(f)}">${esc(f)}</option>`).join('');
-  $('rootNow').textContent=info.root||'—';$('exWhere').textContent='File xuất sẽ nằm ở: '+(info.export||'');
+  $('rootNow').textContent=info.root||'—';$('rootFixed').hidden=!info.fixed;$('rootFree').hidden=!!info.fixed;$('exWhere').textContent='File xuất sẽ nằm ở: '+(info.export||'');
 }
 function render(){
   window.bnSetKnow?.(notes);
@@ -597,6 +599,7 @@ $('exZip').addEventListener('click',async()=>{try{const r=await api('/api/export
 $('exAI').addEventListener('click',async()=>{const t=toAI(filtered());$('out').value=t;try{await navigator.clipboard.writeText(t);toast('Đã chép gói, dán vào AI là dùng được')}catch(e){toast('Gói đang ở ô bên dưới')}});
 const copy=async id=>{try{await navigator.clipboard.writeText($(id).textContent);toast('Đã chép')}catch(e){toast('Hãy bôi đen và chép tay')}};
 
+['openData','openExport'].forEach(id=>$(id).addEventListener('click',async()=>{try{const r=await api('/api/ai',{method:'POST',body:JSON.stringify({action:id==='openData'?'data':'export'})});toast(r.msg)}catch(e){toast(e.message)}}));
 $('rootBtn').addEventListener('click',async()=>{const r=$('rootNew').value.trim();if(!r)return;try{await api('/api/root',{method:'POST',body:JSON.stringify({root:r})});toast('Đã đổi thư mục');$('rootNew').value='';await load()}catch(e){toast(e.message)}});
 
 /* ---------- 3D brain ---------- */

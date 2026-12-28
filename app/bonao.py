@@ -167,7 +167,8 @@ def convert_to_md(root: Path, name: str, data: bytes) -> str:
         r = subprocess.run([exe, str(f)], capture_output=True, timeout=300, env=env,
                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         if r.returncode != 0:
-            raise ValueError(r.stderr.decode("utf-8", "replace").strip().splitlines()[-1:] or "lỗi chuyển đổi")
+            last = (r.stderr.decode("utf-8", "replace").strip().splitlines() or ["lỗi chuyển đổi"])[-1]
+            raise ValueError(f"không chuyển được ({last[:160]}). File có thể bị khóa mật khẩu hoặc hỏng.")
         return r.stdout.decode("utf-8", "replace")
     finally:
         f.unlink(missing_ok=True)
@@ -638,6 +639,12 @@ def ai_status():
 def ai_action(action):
     if not GOC:
         raise ValueError("Chỉ dùng được khi chạy từ bản cài (F:\\NaoThu2).")
+    if action in ("data", "export"):
+        d = GOC / ("DuLieu" if action == "data" else "Xuat")
+        d.mkdir(parents=True, exist_ok=True)
+        if os.name == "nt":
+            os.startfile(str(d))
+        return {"ok": True, "msg": "Đã mở thư mục " + str(d)}
     if action == "folder":
         kn = GOC / "KetNoiAI"
         kn.mkdir(parents=True, exist_ok=True)
@@ -874,7 +881,7 @@ class Handler(BaseHTTPRequestHandler):
             if u.path == "/api/info":
                 return self.send(200, {"root": str(STORE.root), "folders": STORE.folders(), "drive": DRIVE,
                                        "export": str(export_dir(STORE.root)),
-                                       "today": date.today().isoformat(), "version": local_version(), "auto_update": load_config().get("tu_cap_nhat") is not False,
+                                       "today": date.today().isoformat(), "fixed": bool(GOC), "version": local_version(), "auto_update": load_config().get("tu_cap_nhat") is not False,
                                        "update": UPD_STATE})
             if u.path == "/api/ai":
                 return self.send(200, ai_status_cached())
