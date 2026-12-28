@@ -286,6 +286,9 @@ def folder_of_type(t) -> str:
             "skill": SKILL_DIR}.get(str(t or "").replace("_", "-"), INBOX)
 
 
+_NOTE_CACHE = {}
+
+
 class ConflictError(Exception):
     pass
 
@@ -323,12 +326,21 @@ class Store:
         return "kien-thuc"
 
     def to_json(self, p, rel):
+        st = p.stat()
+        key = (str(p), st.st_mtime_ns, st.st_size)
+        hit = _NOTE_CACHE.get(str(p))
+        if hit and hit[0] == key:                  # file không đổi: dùng lại, khỏi đọc ổ cứng
+            return hit[1]
+        out = self._to_json(p, rel, st)
+        _NOTE_CACHE[str(p)] = (key, out)
+        return out
+
+    def _to_json(self, p, rel, st):
         text = p.read_text("utf-8", errors="replace")
         meta, body = parse_note(text)
         tags = meta.get("tags", [])
         if isinstance(tags, str):
             tags = [t.strip() for t in tags.split(",") if t.strip()]
-        st = p.stat()
         return {
             "id": rel.as_posix(),
             "folder": rel.parent.as_posix() if rel.parent.as_posix() != "." else "",
