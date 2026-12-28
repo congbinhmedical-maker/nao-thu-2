@@ -67,6 +67,12 @@ Có 7 loại ghi chú: kiến thức · quy trình · bài học · prompt · ý
   *Lưu ý:* Obsidian tự cài vào ổ C và nhớ danh sách vault ở ổ C. Kiến thức vẫn nằm trên ổ F.
 - **Notion, Confluence, Wiki.js, GitHub Wiki:** xuất từ các wiki đó ra Markdown hoặc HTML, rồi nạp cả thư mục vào Não thứ 2. Chiều ngược lại: thư mục `DuLieu` chính là Markdown chuẩn, các wiki đó nạp vào được.
 
+## 5b. Chạy ẩn, tự chạy cùng Windows, sao lưu hằng ngày
+- Não thứ 2 chạy ẩn, không còn cửa sổ đen. Mở giao diện bằng biểu tượng Não thứ 2.
+- Tự chạy ẩn khi bật máy (tắt/bật ở cuối trang: **Chạy ẩn cùng Windows**). Chỉ ghi 1 dòng khởi động của tài khoản Windows, không chép dữ liệu ra ổ khác.
+- Tắt hẳn: bấm **Tắt Não thứ 2** ở cuối trang.
+- Mỗi ngày tự sao lưu toàn bộ ghi chú vào `F:\NaoThu2\Xuat\_SaoLuu` (giữ 3 bản gần nhất). Nhật ký chạy ở `F:\NaoThu2\HeThong\nhat-ky.txt`.
+
 ## 6. Tự cập nhật
 
 - Mỗi lần mở và cứ 6 tiếng, phần mềm tự hỏi GitHub có bản mới không. Có thì tự tải gói nhỏ (vài trăm KB) và kiểm tra mã an toàn.

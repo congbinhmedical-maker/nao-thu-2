@@ -103,6 +103,24 @@ def migrate_stray():
     if not GOC:
         return
     data, moved = GOC / "DuLieu", []
+    stray_dirs = [GOC / d for d in PARA_DIRS if (GOC / d).is_dir()]
+    if stray_dirs:   # sao lưu nguyên trạng TRƯỚC khi gom, lỗi thì không gom (không mất nội dung gốc)
+        try:
+            dst = GOC / "Xuat" / "_SaoLuu"
+            dst.mkdir(parents=True, exist_ok=True)
+            f = dst / f"truoc-gom_{datetime.now().strftime('%Y%m%d-%H%M%S')}.zip"
+            with zipfile.ZipFile(f, "w", zipfile.ZIP_DEFLATED, strict_timestamps=False) as z:
+                for sd in stray_dirs:
+                    for p in sd.rglob("*"):
+                        if p.is_file() and p.suffix.lower() not in (".tmp", ".tam"):
+                            z.write(p, p.relative_to(GOC).as_posix())
+            with zipfile.ZipFile(f) as z:
+                if z.testzip() is not None:
+                    raise IOError("file sao lưu hỏng")
+            print("Đã sao lưu ghi chú lạc chỗ trước khi gom:", f)
+        except Exception as e:
+            print("Chưa gom ghi chú lạc chỗ vì chưa sao lưu được:", e)
+            return
     for d in PARA_DIRS:
         if (GOC / d).is_dir():
             merge_move(GOC / d, data / d)
@@ -766,17 +784,7 @@ def backup_before_update(keep=3):
         dst = export_dir(root) / "_SaoLuu"
         dst.mkdir(parents=True, exist_ok=True)
         f = dst / f"truoc-cap-nhat_{local_version()}_{datetime.now().strftime('%Y%m%d-%H%M%S')}.zip"
-        try:
-            with zipfile.ZipFile(f, "w", zipfile.ZIP_DEFLATED, strict_timestamps=False) as z:
-                for p in root.rglob("*"):
-                    if p.is_file() and "_tam" not in p.relative_to(root).parts:
-                        z.write(p, p.relative_to(root).as_posix())
-            with zipfile.ZipFile(f) as z:          # kiểm tra file sao lưu đọc lại được
-                if z.testzip() is not None:
-                    raise IOError("file sao lưu hỏng")
-        except Exception:
-            f.unlink(missing_ok=True)
-            raise
+        zip_folder(root, f)
         for old in dst.glob("truoc-cap-nhat_*.zip"):   # bản sao lưu cũ lỡ chứa cả phần mềm: bỏ cho nhẹ ổ
             if old != f:
                 try:
@@ -833,6 +841,111 @@ def apply_staged():
     shutil.rmtree(UPD_READY, ignore_errors=True)
     print("Đã cập nhật lên bản", local_version())
     return True
+
+
+def zip_folder(root: Path, f: Path):
+    """Nén thư mục dữ liệu ra 1 file zip. File tạm đang bị khóa thì bỏ qua; ghi chú thật bị khóa thì thử lại, vẫn lỗi mới dừng."""
+    tmp = f.with_name(f.name + ".tam")
+    try:
+        with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED, strict_timestamps=False) as z:
+            for p in root.rglob("*"):
+                rel = p.relative_to(root)
+                if not p.is_file() or "_tam" in rel.parts or p.suffix.lower() in (".tmp", ".tam", ".lock"):
+                    continue
+                for k in range(4):
+                    try:
+                        z.write(p, rel.as_posix())
+                        break
+                    except PermissionError:
+                        if k == 3:
+                            raise
+                        time.sleep(0.5)
+        with zipfile.ZipFile(tmp) as z:
+            if z.testzip() is not None:
+                raise IOError("file sao lưu hỏng")
+        os.replace(tmp, f)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def daily_backup(keep=3):
+    """Mỗi ngày tự sao lưu toàn bộ ghi chú (giữ 3 bản gần nhất) trong F:\\NaoThu2\\Xuat\\_SaoLuu."""
+    try:
+        dst = export_dir(STORE.root) / "_SaoLuu"
+        dst.mkdir(parents=True, exist_ok=True)
+        old = sorted(dst.glob("hang-ngay_*.zip"), key=lambda x: x.stat().st_mtime)
+        if old and time.time() - old[-1].stat().st_mtime < 20 * 3600:
+            return
+        f = dst / f"hang-ngay_{datetime.now().strftime('%Y%m%d-%H%M')}.zip"
+        zip_folder(STORE.root, f)
+        for x in sorted(dst.glob("hang-ngay_*.zip"), key=lambda x: x.stat().st_mtime)[:-keep]:
+            x.unlink()
+        print("Đã sao lưu hằng ngày:", f, flush=True)
+    except Exception as e:
+        print("Lỗi sao lưu hằng ngày:", e, flush=True)
+
+
+def daily_loop():
+    time.sleep(60)
+    while True:
+        daily_backup()
+        time.sleep(3600)
+
+
+RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
+
+
+def pythonw():
+    exe = Path(sys.executable)
+    w = exe.with_name("pythonw.exe")
+    return w if w.is_file() else exe
+
+
+def autostart(on=None):
+    """Bật/tắt/xem chế độ tự chạy ẩn cùng Windows (chỉ ghi 1 dòng khởi động của tài khoản này)."""
+    if os.name != "nt" or not GOC:
+        return False
+    import winreg
+    cmd = f'"{pythonw()}" "{APP_DIR / "bonao.py"}" --no-browser'
+    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_READ | winreg.KEY_SET_VALUE) as k:
+        if on is True:
+            winreg.SetValueEx(k, "NaoThu2", 0, winreg.REG_SZ, cmd)
+        elif on is False:
+            try:
+                winreg.DeleteValue(k, "NaoThu2")
+            except FileNotFoundError:
+                pass
+        try:
+            return winreg.QueryValueEx(k, "NaoThu2")[0] == cmd
+        except FileNotFoundError:
+            return False
+
+
+def go_hidden():
+    """Windows: đang chạy kèm cửa sổ đen thì mở lại bằng pythonw (chạy ẩn) rồi thoát cửa sổ đen."""
+    if os.name != "nt" or not GOC or Path(sys.executable).name.lower() != "python.exe" or os.environ.get("NAOTHU2_HIEN"):
+        return False
+    w = pythonw()
+    if w.name.lower() != "pythonw.exe":
+        return False
+    subprocess.Popen([str(w), str(APP_DIR / "bonao.py")] + sys.argv[1:],
+                     creationflags=getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0),
+                     close_fds=True)
+    return True
+
+
+def setup_log():
+    """Chạy ẩn thì không có cửa sổ: ghi nhật ký vào F:\\NaoThu2\\HeThong\\nhat-ky.txt (tối đa ~1 MB)."""
+    if sys.stdout is not None and sys.stderr is not None:
+        return
+    base = (GOC / "HeThong") if GOC else APP_DIR
+    base.mkdir(parents=True, exist_ok=True)
+    log = base / "nhat-ky.txt"
+    if log.exists() and log.stat().st_size > 1_000_000:
+        log.replace(base / "nhat-ky-cu.txt")
+    fh = open(log, "a", encoding="utf-8", buffering=1)
+    sys.stdout = sys.stderr = fh
+    print(f"\n==== {datetime.now():%Y-%m-%d %H:%M:%S} ====")
 
 
 def relaunch(extra=()):
@@ -893,7 +1006,7 @@ class Handler(BaseHTTPRequestHandler):
             if u.path == "/api/info":
                 return self.send(200, {"root": str(STORE.root), "folders": STORE.folders(), "drive": DRIVE,
                                        "export": str(export_dir(STORE.root)),
-                                       "today": date.today().isoformat(), "fixed": bool(GOC), "version": local_version(), "auto_update": load_config().get("tu_cap_nhat") is not False,
+                                       "today": date.today().isoformat(), "fixed": bool(GOC), "autostart": bool(load_config().get("cung_windows")) if GOC else None, "version": local_version(), "auto_update": load_config().get("tu_cap_nhat") is not False,
                                        "update": UPD_STATE})
             if u.path == "/api/ai":
                 return self.send(200, ai_status_cached())
@@ -942,6 +1055,15 @@ class Handler(BaseHTTPRequestHandler):
                         os._exit(0)
                     threading.Thread(target=bye, daemon=True).start()
                     return
+                if act == "quit":
+                    self.send(200, {"ok": True})
+                    threading.Thread(target=lambda: (time.sleep(0.4), SERVER.server_close(), os._exit(0)), daemon=True).start()
+                    return
+                if act in ("start-on", "start-off"):
+                    on = act == "start-on"
+                    autostart(on)
+                    save_config({**load_config(), "cung_windows": on})
+                    return self.send(200, {"ok": True})
                 if act in ("on", "off"):
                     cfg = load_config(); cfg["tu_cap_nhat"] = act == "on"; save_config(cfg)
                     return self.send(200, {"ok": True})
@@ -1019,6 +1141,13 @@ def main():
     ap.add_argument("--no-browser", action="store_true")
     ap.add_argument("--restart", action="store_true", help=argparse.SUPPRESS)
     a = ap.parse_args()
+    setup_log()
+    if GOC:
+        tam = GOC / "HeThong" / "tam"
+        tam.mkdir(parents=True, exist_ok=True)
+        os.environ.update(PYTHONUTF8="1", TEMP=str(tam), TMP=str(tam))
+    if go_hidden():             # bỏ cửa sổ đen: chạy ẩn
+        return
 
     if apply_staged():          # có bản mới đã tải sẵn -> thay vào rồi chạy mã mới
         relaunch(["--restart"] if a.restart else [])
@@ -1067,8 +1196,21 @@ def main():
         return
     SERVER = srv
     UPD_STATE["current"] = local_version()
+    cfg = load_config()
+    if GOC and "cung_windows" not in cfg:     # lần đầu: bật chạy ẩn cùng Windows
+        try:
+            autostart(True)
+        except Exception as e:
+            print("Không bật được chạy cùng Windows:", e)
+        save_config({**cfg, "cung_windows": True})
+    elif GOC and cfg.get("cung_windows"):
+        try:
+            autostart(True)                    # giữ đường dẫn đúng nếu thư mục đổi
+        except Exception:
+            pass
+    threading.Thread(target=daily_loop, daemon=True).start()
     threading.Thread(target=auto_update_loop, daemon=True).start()
-    print(f"Não thứ 2 {local_version()} đang chạy: {url}\nThư mục lưu: {STORE.root}\nĐóng cửa sổ này là tắt Não thứ 2.")
+    print(f"Não thứ 2 {local_version()} đang chạy: {url}\nThư mục lưu: {STORE.root}", flush=True)
     if not a.no_browser:
         threading.Timer(0.8, lambda: open_ui(url)).start()
     try:

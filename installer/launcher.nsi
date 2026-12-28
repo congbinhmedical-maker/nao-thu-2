@@ -20,6 +20,9 @@ Section
   System::Call 'Kernel32::SetEnvironmentVariable(t "TEMP", t "$EXEDIR\HeThong\tam")'
   System::Call 'Kernel32::SetEnvironmentVariable(t "TMP", t "$EXEDIR\HeThong\tam")'
   CreateDirectory "$EXEDIR\HeThong\tam"
-  ; Cửa sổ đen thu nhỏ: đóng cửa sổ đó là tắt Não thứ 2
-  ExecShell "open" '"$EXEDIR\PhanMem\python\python.exe"' '"$EXEDIR\PhanMem\bonao.py"' SW_SHOWMINIMIZED
+  ; Chạy ẩn (pythonw: không có cửa sổ đen). Tắt bằng nút "Tắt Não thứ 2" ở cuối trang
+  IfFileExists "$EXEDIR\PhanMem\python\pythonw.exe" 0 +3
+    Exec '"$EXEDIR\PhanMem\python\pythonw.exe" "$EXEDIR\PhanMem\bonao.py"'
+    Goto +2
+  ExecShell "open" '"$EXEDIR\PhanMem\python\python.exe"' '"$EXEDIR\PhanMem\bonao.py"' SW_HIDE
 SectionEnd

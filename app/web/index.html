@@ -262,7 +262,7 @@ a.btn2{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;bor
       </div>
     </div>
   </section>
-  <footer class="foot"><span id="ver"></span> · <button class="linkb" id="updCheck">Kiểm tra cập nhật</button> · <label class="sw"><input type="checkbox" id="updAuto" checked> Tự cập nhật</label></footer>
+  <footer class="foot"><span id="ver"></span> · <button class="linkb" id="updCheck">Kiểm tra cập nhật</button> · <label class="sw"><input type="checkbox" id="updAuto" checked> Tự cập nhật</label> <span id="startBox" hidden>· <label class="sw"><input type="checkbox" id="startWin"> Chạy ẩn cùng Windows</label> · <a href="#" id="quitApp">Tắt Não thứ 2</a></span></footer>
 </main>
 
 <dialog id="dlg">
@@ -405,7 +405,7 @@ async function syncStamp(){
 setInterval(syncStamp,3000);addEventListener('focus',syncStamp);document.addEventListener('visibilitychange',syncStamp);
 
 /* ---------- tự cập nhật ---------- */
-function renderUpd(){
+function renderUpd(){if(info&&info.autostart!=null){$('startBox').hidden=false;$('startWin').checked=info.autostart}
   const u=info.update||{},el=$('upd');
   $('ver').textContent='Não thứ 2 '+(info.version||'');$('updAuto').checked=info.auto_update!==false;
   if(u.status==='ready')el.innerHTML=`<div class="upd"><span><b>Có bản mới ${esc(u.latest)}</b> đã tải xong.</span><button class="pri" id="updGo">Khởi động lại để cập nhật</button></div>`;
@@ -423,6 +423,8 @@ $('updCheck').addEventListener('click',async()=>{
   toast('Đang kiểm tra bản mới…');
   try{const u=await api('/api/update',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"action":"check"}'});info.update=u;renderUpd();toast(u.msg||(u.status==='latest'?'Đang dùng bản mới nhất':'Xong'))}catch(e){toast(e.message)}
 });
+$('startWin').addEventListener('change',e=>api('/api/update',{method:'POST',body:JSON.stringify({action:e.target.checked?'start-on':'start-off'})}).then(()=>toast(e.target.checked?'Não thứ 2 sẽ tự chạy ẩn khi bật máy':'Đã tắt tự chạy cùng Windows')).catch(x=>toast(x.message)));
+$('quitApp').addEventListener('click',async e=>{e.preventDefault();if(!confirm('Tắt Não thứ 2? AI vẫn đọc được dữ liệu; mở lại bằng biểu tượng Não thứ 2.'))return;try{await api('/api/update',{method:'POST',body:'{"action":"quit"}'})}catch{}document.body.innerHTML='<p style="padding:40px;font-size:18px">Đã tắt Não thứ 2. Có thể đóng cửa sổ này.</p>'});
 $('updAuto').addEventListener('change',e=>api('/api/update',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:e.target.checked?'on':'off'})}).then(()=>toast(e.target.checked?'Đã bật tự cập nhật':'Đã tắt tự cập nhật')));
 setInterval(async()=>{try{const j=await (await fetch('/api/info')).json();info.update=j.update;info.version=j.version;renderUpd()}catch{}},60000);
 
