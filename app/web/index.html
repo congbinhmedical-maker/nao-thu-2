@@ -181,6 +181,7 @@ a.btn2{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;bor
       <div class="panel">
         <h2>Nạp vào</h2>
         <p class="note">File Word, PDF, Excel, PowerPoint… tự chuyển sang Markdown để mọi AI đọc được; bản gốc giữ trong _Tep-goc. Nhận cả DNA, Skill, sổ tay Obsidian, bản sao lưu .json. Ghi chú trùng tiêu đề sẽ bỏ qua. Skill nạp lại thì được cập nhật bản mới.</p>
+        <p class="note" id="impNote" aria-live="polite" style="color:#ffb020"></p>
         <div class="drop" id="drop">
           <p>Kéo thả file vào đây, hoặc chọn:</p>
           <label for="file">Chọn file: Word, PDF, Excel, PowerPoint, web, CSV, EPUB, .md, .txt</label>
@@ -279,7 +280,20 @@ async function load(){
     $('banner').innerHTML='<div class="banner">Không kết nối được phần mềm trên máy. Hãy mở lại NaoThu2.exe trong F:\\NaoThu2.</div>';
   }
   fillFolders();render();renderAI();renderUpd();
+  fetch('/api/stamp').then(r=>r.json()).then(j=>stamp=j.stamp).catch(()=>{});
 }
+
+/* ---------- xem trước gọn: bỏ ký hiệu Markdown, chú thích, ảnh ---------- */
+function plain(md){return String(md||'').replace(/<!--[\s\S]*?-->/g,' ').replace(/!\[[^\]]*\]\([^)]*\)/g,' ').replace(/\[([^\]]*)\]\([^)]*\)/g,'$1').replace(/\[\[([^\]|]+)(\|[^\]]*)?\]\]/g,'$1').replace(/[#*_`>|]+/g,' ').replace(/^\s*-{3,}\s*$/gm,' ').replace(/\s+/g,' ').trim()}
+
+/* ---------- tự hiện ghi chú mới (AI, Obsidian, nạp file) không cần bấm gì ---------- */
+let stamp='';
+async function syncStamp(){
+  if(document.hidden)return;
+  try{const j=await (await fetch('/api/stamp')).json();
+    if(stamp&&j.stamp!==stamp&&!$('dlg').open){stamp=j.stamp;await load();toast('Đã cập nhật ghi chú mới')}else stamp=j.stamp}catch{}
+}
+setInterval(syncStamp,3000);addEventListener('focus',syncStamp);document.addEventListener('visibilitychange',syncStamp);
 
 /* ---------- tự cập nhật ---------- */
 function renderUpd(){
@@ -338,7 +352,7 @@ function render(){
   if(!notes.length){L.innerHTML='<div class="empty"><h2>Bộ não đang trống</h2><p>Bấm “+ Ghi chú mới”, hoặc vào Nạp / Xuất để thả file vào.</p></div>';return}
   const res=filtered();
   if(!res.length){L.innerHTML='<p class="note">Không tìm thấy ghi chú phù hợp. Thử từ khóa ngắn hơn.</p>';return}
-  L.innerHTML='<div class="grid">'+res.map(n=>{const t=T(n.type);return `<button class="card" data-id="${esc(n.id)}"><span class="type"><span class="dot" style="background:${t.c}"></span>${esc(t.n)}<span class="fold">${esc(n.folder)}</span></span><h3>${esc(n.title)}</h3><p>${esc(n.desc||n.body)}</p><span class="tags">${n.tags.map(g=>`<span class="tag">#${esc(g)}</span>`).join('')}</span></button>`}).join('')+'</div>';
+  L.innerHTML='<div class="grid">'+res.map(n=>{const t=T(n.type);return `<button class="card" data-id="${esc(n.id)}"><span class="type"><span class="dot" style="background:${t.c}"></span>${esc(t.n)}<span class="fold">${esc(n.folder)}</span></span><h3>${esc(n.title)}</h3><p>${esc(plain(n.desc||n.body).slice(0,240)||'(Chưa có chữ: file toàn hình ảnh)')}</p><span class="tags">${n.tags.map(g=>`<span class="tag">#${esc(g)}</span>`).join('')}</span></button>`}).join('')+'</div>';
   if(view==='on')renderReview();
 }
 let aiInfo=null;
@@ -467,9 +481,9 @@ $('review').addEventListener('click',async e=>{
 const b64=async f=>{const u=new Uint8Array(await f.arrayBuffer());let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)};
 async function readFiles(files){
   files=files.filter(f=>!/(^|\/)\.(git|obsidian|trash)\//.test(f.webkitRelativePath||'')&&f.size<50e6);
-  if(!files.length)return;toast('Đang nạp '+files.length+' file…');
+  if(!files.length)return;toast('Đang nạp '+files.length+' file… Word/PDF/slide cần 5–30 giây để chuyển đổi');
   const arr=[];for(const f of files)arr.push({name:f.name,path:f.webkitRelativePath||f.name,b64:await b64(f)});
-  try{const r=await api('/api/import',{method:'POST',body:JSON.stringify({files:arr,target:$('target').value})});toast(`Đã nạp ${r.added} mục${r.skipped?`, bỏ qua ${r.skipped}`:''}${r.errors?.length?'. Lỗi: '+r.errors[0]:''}`);await load()}catch(e){toast(e.message)}
+  try{const r=await api('/api/import',{method:'POST',body:JSON.stringify({files:arr,target:$('target').value})});toast(`Đã nạp ${r.added} mục${r.skipped?`, bỏ qua ${r.skipped}`:''}${r.errors?.length?'. Lưu ý: '+r.errors[0]:''}`);if(r.errors?.length)$('impNote').textContent=r.errors.join(' • ');await load()}catch(e){toast(e.message)}
 }
 $('file').addEventListener('change',e=>{readFiles([...e.target.files]);e.target.value=''});
 $('dir').addEventListener('change',e=>{readFiles([...e.target.files]);e.target.value=''});

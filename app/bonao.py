@@ -168,6 +168,24 @@ def slug(s):
     return (s[:80] or "ghi-chu").rstrip("-")
 
 
+def plain_text(md: str) -> str:
+    """Bỏ chú thích, ảnh, ký hiệu Markdown: còn lại chữ thật."""
+    t = re.sub(r"<!--.*?-->", " ", md, flags=re.S)
+    t = re.sub(r"!\[[^\]]*\]\([^)]*\)", " ", t)
+    t = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", t)
+    t = re.sub(r"[#*_`>|\-]+", " ", t)
+    return re.sub(r"\s+", " ", t).strip()
+
+
+def type_of_folder(folder: str) -> str:
+    f = folder.lower()
+    for key, t in (("bai-hoc", "bai-hoc"), ("quy-trinh", "quy-trinh"), ("prompt", "prompt"), ("y-tuong", "y-tuong"),
+                   ("skill", "skill"), ("dna", "dna")):
+        if key in f:
+            return t
+    return "kien-thuc"
+
+
 class Store:
     def __init__(self, root):
         self.root = Path(root).resolve()
@@ -347,10 +365,15 @@ class Store:
                 skipped += 1
                 continue
             folder = target or INBOX
-            ntype = "dna" if (folder.startswith(DNA_DIR) or ("dna" in name.lower() and folder == INBOX)) else "kien-thuc"
+            ntype = "dna" if (folder.startswith(DNA_DIR) or ("dna" in name.lower() and folder == INBOX)) else type_of_folder(folder)
             if ntype == "dna" and folder == INBOX:
                 folder = DNA_DIR
-            self.save({"title": title, "type": ntype, "tags": [Path(name).suffix.lstrip(".").lower()],
+            tags = [Path(name).suffix.lstrip(".").lower()]
+            if len(plain_text(md)) < 40:   # slide/PDF toàn hình ảnh: chưa có chữ
+                tags.append("can-doc-anh")
+                errors.append(f"{name}: chủ yếu là hình ảnh nên chưa đọc được chữ. Kéo file này vào Claude Desktop và nói: "
+                              f"\"Đọc file này, viết thành bài học và lưu vào Não thứ 2\".")
+            self.save({"title": title, "type": ntype, "tags": tags,
                        "source": f"Tệp gốc: _Tep-goc/{date.today().isoformat()}/{name}",
                        "body": md or "(Tệp không có chữ để chuyển đổi)", "folder": folder})
             have.add(title.lower()); added += 1
@@ -679,6 +702,12 @@ class Handler(BaseHTTPRequestHandler):
                                        "update": UPD_STATE})
             if u.path == "/api/ai":
                 return self.send(200, ai_status())
+            if u.path == "/api/stamp":   # dấu thay đổi: giao diện tự tải lại khi AI hoặc Obsidian sửa file
+                n, m = 0, 0.0
+                for p, _ in STORE.md_files():
+                    n += 1
+                    m = max(m, p.stat().st_mtime)
+                return self.send(200, {"stamp": f"{n}-{m:.3f}"})
             path = "index.html" if u.path in ("/", "") else u.path.lstrip("/")
             f = (WEB_DIR / path).resolve()
             if WEB_DIR not in f.parents or not f.is_file():
