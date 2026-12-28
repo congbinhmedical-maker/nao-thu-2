@@ -46,7 +46,20 @@ main{max-width:1240px;margin:auto;padding:20px max(5vw,16px) 60px}
 .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}
 .bar input{flex:1 1 260px}
 .bar select{flex:0 1 180px}
-.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}
+.chips{display:flex;flex-wrap:nowrap;gap:6px;margin-bottom:12px;overflow-x:auto;scrollbar-width:thin;align-items:center}
+.chips .lbl{color:var(--mut);font-size:13px;flex:none;margin-right:2px}.chip{flex:none}
+.qwrap{position:relative;flex:1 1 320px}.qwrap input{width:100%}
+.sugg{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:30;background:#0b1730;border:1.5px solid #2f8cff66;border-radius:14px;box-shadow:0 18px 50px #000a,0 0 30px #1e6fff22;max-height:70vh;overflow:auto;padding:6px}
+.sugg h4{margin:8px 10px 4px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);font-weight:600}
+.sg{display:flex;align-items:center;gap:10px;width:100%;min-height:40px;padding:6px 10px;border:0;border-radius:9px;background:none;color:var(--ink);text-align:left;font-size:15px;cursor:pointer}
+.sg:hover,.sg[aria-selected=true]{background:#1e6fff2e}
+.sg .ic{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;font-size:13px;flex:none;background:#ffffff10}
+.sg .tx{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sg .tx small{color:var(--mut);margin-left:6px}
+.sg .n{color:var(--mut);font-size:12px;flex:none}.sg mark{background:none;color:#7fd0ff;font-weight:700}
+.sgtags .n{opacity:.55;font-weight:500;margin-left:2px}
+.sgtags{display:flex;flex-wrap:wrap;gap:6px;padding:4px 8px 8px}
+.flt{display:inline-flex;align-items:center;gap:6px;flex:none;min-height:34px;padding:0 6px 0 12px;border-radius:99px;background:var(--cyan);color:#04122b;font-weight:700;font-size:14px;border:0}
+.flt b{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#04122b22;cursor:pointer}
 .chip{min-height:34px;padding:0 12px;border-radius:99px;font-size:14px;font-weight:600}
 .chip[aria-pressed=true]{background:var(--cyan);color:#04122b;border-color:var(--cyan)}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:14px}
@@ -154,7 +167,8 @@ a.btn2{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;bor
 
   <section class="view" id="v-kho">
     <div class="bar">
-      <input id="q" type="search" placeholder="Tìm: gõ không dấu cũng được, ví dụ 'bao hanh ghe'">
+      <div class="qwrap"><input id="q" type="search" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="sugg" placeholder="Tìm theo từ khóa: gõ không dấu cũng được, ví dụ 'bao hanh', 'ads', 'dna'">
+        <div id="sugg" class="sugg" role="listbox" hidden></div></div>
       <select id="ff" aria-label="Lọc theo thư mục"></select>
       <select id="ft" aria-label="Lọc theo loại"></select>
       <button class="pri" id="add">+ Ghi chú mới</button>
@@ -441,7 +455,9 @@ function render(){
   $('stats').innerHTML=[[notes.length,'ghi chú'],[notes.filter(n=>n.type==='quy-trinh').length,'việc làm được'],[notes.filter(n=>n.type==='skill').length,'skill'],[notes.filter(n=>n.type==='dna').length,'DNA'],[due,'cần ôn hôm nay']].map(([v,l])=>`<div><b>${v}</b><span>${l}</span></div>`).join('');
   const cnt={};notes.forEach(n=>n.tags.forEach(g=>cnt[g]=(cnt[g]||0)+1));const allT=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]||a.localeCompare(b,'vi'));const all=(tagAll||allT.length<=24)?allT:[...new Set([...allT.slice(0,24),...(tagSel?[tagSel]:[])])];
   if(tagSel&&!all.includes(tagSel))tagSel='';
-  $('tagchips').innerHTML=all.length?['',...all].map(t=>`<button class="chip" aria-pressed="${t===tagSel}" data-t="${esc(t)}">${t?'#'+esc(t):'Tất cả thẻ'}</button>`).join('')+(allT.length>24?`<button class="chip" id="tagMore">${tagAll?'Thu gọn':'+'+(allT.length-24)+' thẻ khác'}</button>`:''):'';
+  if(true){const top=allT.slice(0,8).filter(t=>t!==tagSel);
+    $('tagchips').innerHTML=allT.length?(tagSel?`<span class="flt">#${esc(tagSel)} <b data-t="" title="Bỏ lọc">✕</b></span>`:'<span class="lbl">Hay dùng:</span>')+top.map(t=>`<button class="chip" aria-pressed="false" data-t="${esc(t)}">#${esc(t)}</button>`).join('')+(allT.length>8?`<button class="chip" id="tagMore">Tất cả ${allT.length} thẻ…</button>`:''):'';}
+  else $('tagchips').innerHTML=all.length?['',...all].map(t=>`<button class="chip" aria-pressed="${t===tagSel}" data-t="${esc(t)}">${t?'#'+esc(t):'Tất cả thẻ'}</button>`).join('')+(allT.length>24?`<button class="chip" id="tagMore">${tagAll?'Thu gọn':'+'+(allT.length-24)+' thẻ khác'}</button>`:''):'';
   const L=$('list');$('vault').hidden=mode!=='so';L.hidden=mode==='so';
   if(mode==='so'&&ready&&notes.length){renderVault(filtered());if(view==='on')renderReview();return}
   if(!ready){L.innerHTML='<p class="note">Đang mở kho kiến thức…</p>';return}
@@ -561,7 +577,52 @@ $('fType').innerHTML=opts;$('ft').innerHTML='<option value="">Mọi loại</opti
 document.querySelector('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b){location.hash=b.dataset.v;show(b.dataset.v)}});
 addEventListener('hashchange',()=>show(location.hash.slice(1)));
 $('q').addEventListener('input',()=>{shown=60;render()});$('ft').addEventListener('change',render);$('ff').addEventListener('change',render);
-$('tagchips').addEventListener('click',e=>{if(e.target.id==='tagMore'){tagAll=!tagAll;render();return}const b=e.target.closest('.chip');if(b){tagSel=b.dataset.t;render()}});
+$('tagchips').addEventListener('click',e=>{if(e.target.id==='tagMore'){$('q').focus();showSugg(true);return}const b=e.target.closest('[data-t]');if(b){tagSel=b.dataset.t;shown=60;render()}});
+/* ---------- gợi ý từ khóa khi tìm ---------- */
+let sgItems=[],sgSel=-1;
+function hl(text,terms){let h=esc(text);const nt=norm(text);if(!terms.length)return h;
+  // tô sáng đoạn khớp (so không dấu, giữ chữ gốc có dấu)
+  const marks=[];terms.forEach(w=>{let i=nt.indexOf(w);if(i>=0)marks.push([i,i+w.length])});if(!marks.length||nt.length!==text.length)return h;
+  marks.sort((a,b)=>a[0]-b[0]);let o='',p=0;for(const[a,b]of marks){if(a<p)continue;o+=esc(text.slice(p,a))+'<mark>'+esc(text.slice(a,b))+'</mark>';p=b}return o+esc(text.slice(p))}
+function showSugg(all){
+  const box=$('sugg'),raw=$('q').value.trim(),terms=norm(raw).split(/\s+/).filter(Boolean);
+  const cnt={};notes.forEach(n=>n.tags.forEach(g=>cnt[g]=(cnt[g]||0)+1));
+  const tags=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]);
+  sgItems=[];let html='';
+  if(!terms.length){
+    const rec=JSON.parse(localStorage.getItem('nt2.rec')||'[]');
+    if(rec.length){html+='<h4>Tìm gần đây</h4>';rec.forEach(r=>{sgItems.push({k:'q',v:r});html+=`<button class="sg" data-i="${sgItems.length-1}"><span class="ic">↺</span><span class="tx">${esc(r)}</span></button>`})}
+    html+=`<h4>${all?'Tất cả thẻ':'Thẻ hay dùng'} (${tags.length})</h4><div class="sgtags">`+(all?tags:tags.slice(0,16)).map(t=>{sgItems.push({k:'t',v:t});return `<button class="chip" data-i="${sgItems.length-1}">#${esc(t)} <span class="n">${cnt[t]}</span></button>`}).join('')+'</div>';
+  }else{
+    const mt=tags.filter(t=>terms.every(w=>norm(t).includes(w))).slice(0,6);
+    const fl=(info.folders||[]).filter(f=>terms.every(w=>norm(f).includes(w))).slice(0,3);
+    const nt=filtered().slice(0,7);
+    if(mt.length){html+='<h4>Thẻ</h4>';mt.forEach(t=>{sgItems.push({k:'t',v:t});html+=`<button class="sg" data-i="${sgItems.length-1}"><span class="ic">#</span><span class="tx">${hl(t,terms)}</span><span class="n">${cnt[t]} ghi chú</span></button>`})}
+    if(fl.length){html+='<h4>Thư mục</h4>';fl.forEach(f=>{sgItems.push({k:'f',v:f});html+=`<button class="sg" data-i="${sgItems.length-1}"><span class="ic">📁</span><span class="tx">${hl(f,terms)}</span></button>`})}
+    if(nt.length){html+='<h4>Ghi chú</h4>';nt.forEach(n=>{const t=T(n.type);sgItems.push({k:'n',v:n.id});html+=`<button class="sg" data-i="${sgItems.length-1}"><span class="ic" style="color:${t.c}">●</span><span class="tx">${hl(n.title,terms)}<small>${esc(t.n)}</small></span></button>`})}
+    sgItems.push({k:'q',v:raw});html+=`<button class="sg" data-i="${sgItems.length-1}"><span class="ic">⌕</span><span class="tx">Xem tất cả kết quả cho “${esc(raw)}”</span><span class="n">Enter</span></button>`;
+  }
+  sgSel=-1;box.innerHTML=html;box.hidden=false;$('q').setAttribute('aria-expanded','true');
+}
+function hideSugg(){$('sugg').hidden=true;$('q').setAttribute('aria-expanded','false')}
+function pickSugg(it){
+  if(!it)return;hideSugg();
+  if(it.k==='t'){tagSel=it.v;$('q').value=''}
+  else if(it.k==='f'){$('ff').value=it.v;$('q').value=''}
+  else if(it.k==='n'){const n=notes.find(x=>x.id===it.v);if(n){if(mode==='so'){curId=n.id;$('q').value='';render();return}openEd(n)}return}
+  else if(it.k==='q'){$('q').value=it.v;const r=[it.v,...JSON.parse(localStorage.getItem('nt2.rec')||'[]').filter(x=>x!==it.v)].slice(0,5);localStorage.setItem('nt2.rec',JSON.stringify(r))}
+  shown=60;vshown=200;curId='';render();
+}
+$('q').addEventListener('focus',()=>showSugg(false));
+$('q').addEventListener('input',()=>showSugg(false));
+$('q').addEventListener('keydown',e=>{
+  const b=[...$('sugg').querySelectorAll('[data-i]')];
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if($('sugg').hidden)showSugg(false);sgSel=(sgSel+(e.key==='ArrowDown'?1:-1)+b.length)%b.length;b.forEach((x,i)=>x.setAttribute('aria-selected',i===sgSel));b[sgSel]?.scrollIntoView({block:'nearest'})}
+  else if(e.key==='Enter'){e.preventDefault();if(sgSel>=0)pickSugg(sgItems[+b[sgSel].dataset.i]);else if($('q').value.trim())pickSugg({k:'q',v:$('q').value.trim()});else hideSugg()}
+  else if(e.key==='Escape')hideSugg();
+});
+$('sugg').addEventListener('mousedown',e=>{const b=e.target.closest('[data-i]');if(b){e.preventDefault();pickSugg(sgItems[+b.dataset.i])}});
+document.addEventListener('click',e=>{if(!e.target.closest('.qwrap')&&!e.target.closest('#tagMore'))hideSugg()});
 $('add').addEventListener('click',()=>openEd(null));
 $('list').addEventListener('click',e=>{if(e.target.id==='more'){shown+=60;render();return}const c=e.target.closest('[data-id]');if(c){const n=notes.find(x=>x.id===c.dataset.id);if(n)openEd(n)}});
 $('fCancel').addEventListener('click',()=>$('dlg').close());
