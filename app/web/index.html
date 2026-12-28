@@ -386,10 +386,12 @@ function renderRead(){
   ${back.length?`<div class="back"><b>Được nhắc tới ở (${back.length})</b><br>${back.map(x=>`<a class="wl" data-link="${esc(x.title)}">${esc(x.title)}</a>`).join(' · ')}</div>`:''}`;
 }
 function setMode(m){mode=m;localStorage.setItem('nt2.mode',m);document.querySelectorAll('.mode').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===m));render()}
+/* bấm vào ghi chú ở bất cứ đâu: mở trang ĐỌC (Markdown đã hiển thị), muốn sửa thì bấm nút Sửa */
+function readNote(n){if(!n)return;if(view!=='kho')show('kho');let r=filtered();if(!r.some(x=>x.id===n.id)){$('q').value='';$('ff').value='';$('ft').value='';tagSel='';r=filtered()}const i=r.findIndex(x=>x.id===n.id);if(i>=vshown)vshown=i+1;curId=n.id;if(mode!=='so')setMode('so');else render();$('vault').scrollIntoView({behavior:'smooth',block:'start'});$('vread').scrollTop=0}
 document.querySelector('.modes').addEventListener('click',e=>{const b=e.target.closest('.mode');if(b)setMode(b.dataset.mode)});
 $('vtree').addEventListener('click',e=>{const b=e.target.closest('.tf');if(!b)return;if(e.target.closest('summary')&&b.getAttribute('aria-current')==='true')return;$('ff').value=b.dataset.f;vshown=200;curId='';render()});
 $('vlist').addEventListener('click',e=>{if(e.target.id==='vmore'){vshown+=200;render();return}const r=e.target.closest('[data-vid]');if(!r)return;curId=r.dataset.vid;document.querySelectorAll('.vrow').forEach(x=>x.setAttribute('aria-current',x.dataset.vid===curId));renderRead();$('vread').scrollTop=0});
-$('vread').addEventListener('click',e=>{if(e.target.id==='vEdit'){const n=notes.find(x=>x.id===curId);if(n)openEd(n);return}const a=e.target.closest('[data-link]');if(!a)return;e.preventDefault();const m=findNote(a.dataset.link);if(m){curId=m.id;render()}else{openEd(null);$('fTitle').value=a.dataset.link}});
+$('vread').addEventListener('click',e=>{if(e.target.id==='vEdit'){const n=notes.find(x=>x.id===curId);if(n)openEd(n);return}const a=e.target.closest('[data-link]');if(!a)return;e.preventDefault();const m=findNote(a.dataset.link);if(m)readNote(m);else{openEd(null);$('fTitle').value=a.dataset.link}});
 document.querySelectorAll('.mode').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===mode));
 
 /* ---------- xem trước gọn: bỏ ký hiệu Markdown, chú thích, ảnh ---------- */
@@ -612,7 +614,7 @@ function pickSugg(it){
   if(!it)return;hideSugg();
   if(it.k==='t'){tagSel=it.v;$('q').value=''}
   else if(it.k==='f'){$('ff').value=it.v;$('q').value=''}
-  else if(it.k==='n'){const n=notes.find(x=>x.id===it.v);if(n){if(mode==='so'){curId=n.id;$('q').value='';render();return}openEd(n)}return}
+  else if(it.k==='n'){const n=notes.find(x=>x.id===it.v);if(n){$('q').value='';readNote(n)}return}
   else if(it.k==='q'){$('q').value=it.v;const r=[it.v,...JSON.parse(localStorage.getItem('nt2.rec')||'[]').filter(x=>x!==it.v)].slice(0,5);localStorage.setItem('nt2.rec',JSON.stringify(r))}
   shown=60;vshown=200;curId='';render();
 }
@@ -627,9 +629,9 @@ $('q').addEventListener('keydown',e=>{
 $('sugg').addEventListener('mousedown',e=>{const b=e.target.closest('[data-i]');if(b){e.preventDefault();pickSugg(sgItems[+b.dataset.i])}});
 document.addEventListener('click',e=>{if(!e.target.closest('.qwrap')&&!e.target.closest('#tagMore'))hideSugg()});
 $('add').addEventListener('click',()=>openEd(null));
-$('list').addEventListener('click',e=>{if(e.target.id==='more'){shown+=60;render();return}const c=e.target.closest('[data-id]');if(c){const n=notes.find(x=>x.id===c.dataset.id);if(n)openEd(n)}});
+$('list').addEventListener('click',e=>{if(e.target.id==='more'){shown+=60;render();return}const c=e.target.closest('[data-id]');if(c){const n=notes.find(x=>x.id===c.dataset.id);if(n)readNote(n)}});
 $('fCancel').addEventListener('click',()=>$('dlg').close());
-$('fLinks').addEventListener('click',e=>{const b=e.target.closest('[data-link]');if(!b)return;const t=b.dataset.link,m=findNote(t);$('dlg').close();if(m)openEd(m);else{openEd(null);$('fTitle').value=t}});
+$('fLinks').addEventListener('click',e=>{const b=e.target.closest('[data-link]');if(!b)return;const t=b.dataset.link,m=findNote(t);$('dlg').close();if(m)readNote(m);else{openEd(null);$('fTitle').value=t}});
 $('fBody').addEventListener('input',()=>{if(editing)renderLinks({...editing,_links:null,body:$('fBody').value})});
 $('form').addEventListener('submit',async e=>{
   e.preventDefault();
@@ -746,7 +748,7 @@ let hov=null;
 const pick=e=>{const r=cv.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top;let best=null,bd=22*22;for(const k of K){if(k.x==null)continue;const d=(k.x-mx)**2+(k.y-my)**2;if(d<bd){bd=d;best=k}}return best};
 cv.parentElement.addEventListener('pointermove',e=>{hov=pick(e);cv.style.cursor=hov?'pointer':'default';if(still)frame(performance.now())});
 cv.parentElement.addEventListener('pointerleave',()=>{hov=null});
-cv.parentElement.addEventListener('click',e=>{if(e.target.closest('button,a,input'))return;const k=pick(e);if(k)openEd(k.n)});
+cv.parentElement.addEventListener('click',e=>{if(e.target.closest('button,a,input'))return;const k=pick(e);if(k)readNote(k.n)});
 kick();if(still)requestAnimationFrame(frame);
 if(still)setInterval(()=>visible&&requestAnimationFrame(frame),2000);
 }

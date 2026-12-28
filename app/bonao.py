@@ -1144,6 +1144,44 @@ def open_ui(url):
     webbrowser.open(url)
 
 
+def take_over_old(port):
+    """Cổng đang bị một Não thứ 2 BẢN CŨ chiếm (vd bản 1.0.3 còn chạy sau khi cài đè):
+    tắt bản cũ để bản mới chạy. Chỉ tắt đúng tiến trình Python nằm trong thư mục phần mềm này."""
+    import urllib.request
+    base = f"http://127.0.0.1:{port}"
+    try:
+        with urllib.request.urlopen(base + "/api/info", timeout=3) as r:
+            old = json.loads(r.read()).get("version") or "0"
+    except Exception:
+        return False                      # không phải Não thứ 2, hoặc không trả lời: không đụng vào
+    if vtuple(old) >= vtuple(local_version()):
+        return False                      # bản đang chạy mới bằng/hơn: giữ nguyên
+    print(f"Đang có bản cũ {old} chạy, tắt để dùng bản {local_version()}...")
+    try:                                  # bản >= 1.0.7 tự tắt khi được nhờ
+        req = urllib.request.Request(base + "/api/update", data=b'{"action":"quit"}',
+                                     headers={"Content-Type": "application/json"})
+        urllib.request.urlopen(req, timeout=3).read()
+    except Exception:
+        pass
+    time.sleep(2)
+    if os.name == "nt":                   # bản cũ hơn không có lệnh tắt: tìm tiến trình giữ cổng
+        try:
+            out = subprocess.run(["netstat", "-ano", "-p", "TCP"], capture_output=True, text=True,
+                                 creationflags=0x08000000).stdout
+            pids = {l.split()[-1] for l in out.splitlines()
+                    if f"127.0.0.1:{port} " in l and "LISTENING" in l.upper()}
+            home = str(APP_DIR.resolve()).lower()
+            for pid in pids:
+                q = subprocess.run(["powershell", "-NoProfile", "-Command", f"(Get-Process -Id {int(pid)}).Path"],
+                                   capture_output=True, text=True, creationflags=0x08000000).stdout.strip().lower()
+                if q.startswith(home):    # đúng Python của Não thứ 2 trên ổ F
+                    subprocess.run(["taskkill", "/PID", str(int(pid)), "/F"], capture_output=True,
+                                   creationflags=0x08000000)
+        except Exception as e:
+            print("Không tắt được bản cũ:", e)
+    return True
+
+
 def main():
     global STORE, SERVER
     ap = argparse.ArgumentParser(description="Não thứ 2")
@@ -1199,6 +1237,13 @@ def main():
             break
         except OSError:
             time.sleep(0.5)
+    if srv is None and take_over_old(a.port):   # bản cũ đang giữ cổng: đã tắt, chờ cổng trống
+        for _ in range(20):
+            try:
+                srv = ThreadingHTTPServer(("127.0.0.1", a.port), Handler)
+                break
+            except OSError:
+                time.sleep(0.5)
     if srv is None:
         # Đã có một cửa sổ Não thứ 2 đang chạy: chỉ mở lại trình duyệt
         print(f"Não thứ 2 đang chạy sẵn. Mở {url}")
