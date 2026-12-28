@@ -103,8 +103,12 @@ def migrate_stray():
     if not GOC:
         return
     data, moved = GOC / "DuLieu", []
-    stray_dirs = [GOC / d for d in PARA_DIRS if (GOC / d).is_dir()]
-    if stray_dirs:   # sao lưu nguyên trạng TRƯỚC khi gom, lỗi thì không gom (không mất nội dung gốc)
+    # MỌI thư mục người dùng tạo trong F:\\NaoThu2 (vd Kho-2160) đều là dữ liệu: gom hết vào DuLieu, không bỏ sót
+    sys_dirs = {"phanmem", "hethong", "ketnoiai", "xuat", "dulieu", "$pluginsdir"}
+    stray_dirs = [d for d in sorted(GOC.iterdir()) if d.is_dir() and d.name.lower() not in sys_dirs
+                  and not d.name.startswith(".") and any(x.is_file() for x in d.rglob("*"))]
+    loose = [f for f in GOC.glob("*.md") if f.name.upper() not in ("HUONG-DAN.MD", "README.MD")]
+    if stray_dirs or loose:   # sao lưu nguyên trạng TRƯỚC khi gom, lỗi thì không gom (không mất nội dung gốc)
         try:
             dst = GOC / "Xuat" / "_SaoLuu"
             dst.mkdir(parents=True, exist_ok=True)
@@ -114,6 +118,8 @@ def migrate_stray():
                     for p in sd.rglob("*"):
                         if p.is_file() and p.suffix.lower() not in (".tmp", ".tam"):
                             z.write(p, p.relative_to(GOC).as_posix())
+                for p in loose:
+                    z.write(p, p.name)
             with zipfile.ZipFile(f) as z:
                 if z.testzip() is not None:
                     raise IOError("file sao lưu hỏng")
@@ -121,10 +127,15 @@ def migrate_stray():
         except Exception as e:
             print("Chưa gom ghi chú lạc chỗ vì chưa sao lưu được:", e)
             return
-    for d in PARA_DIRS:
-        if (GOC / d).is_dir():
-            merge_move(GOC / d, data / d)
-            moved.append(d)
+    for sd in stray_dirs:
+        merge_move(sd, data / sd.name)
+        moved.append(sd.name)
+    for f in loose:
+        tmpd = GOC / "_gom_tam"
+        tmpd.mkdir(exist_ok=True)
+        shutil.move(str(f), str(tmpd / f.name))
+        merge_move(tmpd, data / INBOX)
+        moved.append(f.name)
     stray = GOC.parent / (GOC.name + "-Xuat")
     if stray.is_dir():
         merge_move(stray, GOC / "Xuat")

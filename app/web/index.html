@@ -372,7 +372,7 @@ function renderVault(res){
   renderTree();
   const rows=res.slice(0,vshown).map(n=>{const t=T(n.type);return `<button class="vrow" role="listitem" data-vid="${esc(n.id)}" aria-current="${n.id===curId}"><b>${esc(n.title)}</b><small><span class="dot" style="background:${t.c}"></span>${esc(t.n)} · ${esc((n.updated||'').slice(0,10))}</small></button>`}).join('');
   $('vlist').innerHTML=`<div class="cnt">${res.length} ghi chú</div>`+(rows||'<p class="vempty">Không có ghi chú phù hợp</p>')+(res.length>vshown?`<div class="acts"><button id="vmore">Xem thêm (còn ${res.length-vshown})</button></div>`:'');
-  if(!curId||!notes.find(n=>n.id===curId))curId=res[0]?.id||'';
+  if(!curId||!res.slice(0,vshown).some(n=>n.id===curId))curId=res[0]?.id||'';   // tìm kiếm: hiện ngay kết quả đầu
   renderRead();
 }
 function renderRead(){
@@ -528,7 +528,7 @@ window.bnLinks=()=>{const idx={};notes.forEach((n,i)=>idx[n.id]=i);const pairs=[
 /* ---------- editor ---------- */
 function openEd(n){
   editing=n||null;
-  $('fTitle').value=n?.title||'';$('fType').value=n?.type||'kien-thuc';$('fBody').value=n?.body||'';
+  $('fTitle').value=n?.title||'';{const ty=n?.type||'kien-thuc',sel=$('fType');sel.querySelector('option[data-x]')?.remove();if(![...sel.options].some(o=>o.value===ty)){const o=new Option(ty+' (giữ nguyên loại gốc)',ty);o.dataset.x=1;sel.add(o)}sel.value=ty}$('fBody').value=n?.body||'';
   $('fTags').value=(n?.tags||[]).join(', ');$('fSrc').value=n?.source||'';
   $('fFolder').value=n?.folder||$('ff').value||'0-Hop-thu';
   $('fPath').textContent=n?'File: '+info.root+'/'+n.id:'Ghi chú mới sẽ được lưu thành 1 file .md trong thư mục đã chọn.';
