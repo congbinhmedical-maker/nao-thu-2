@@ -52,6 +52,7 @@ FunctionEnd
 
 Section "Não thứ 2 (bắt buộc)" SecMain
   SectionIn RO
+  RMDir /r "$INSTDIR\PhanMem\_capnhat"   ; bỏ bản cập nhật tải dở/cũ: cài bản đầy đủ là bản mới nhất
   SetOutPath "$INSTDIR\PhanMem"
   File "${APP}\bonao.py"
   File "${BUILD}\VERSION"

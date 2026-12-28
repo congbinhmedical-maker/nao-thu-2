@@ -28,6 +28,7 @@ F:\NaoThu2\
 
 | Việc | Cách làm |
 |---|---|
+| Xem kho kiểu Obsidian | Trang Kho mặc định **Dạng sổ**: trái là cây thư mục, giữa là danh sách, phải là nội dung. Bấm **Dạng thẻ** để về kiểu cũ |
 | Ghi kiến thức | **+ Ghi chú mới** → chọn loại, thư mục, gõ nội dung |
 | Nối ghi chú với nhau | Gõ `[[Tên ghi chú khác]]` trong nội dung. Bấm vào để nhảy sang. Mỗi ghi chú có mục "Được nhắc tới ở" |
 | Nạp tài liệu | **Nạp / Xuất** → chọn file hoặc **cả thư mục**. Word, PDF, Excel, PowerPoint, web, CSV, EPUB tự chuyển sang Markdown. File gốc giữ ở `DuLieu\_Tep-goc` |
@@ -35,6 +36,8 @@ F:\NaoThu2\
 | Nạp Skill | Chọn cả thư mục skill (có `SKILL.md`). Giữ nguyên toàn bộ, kể cả script và tài liệu kèm, lưu ở `3-Tham-khao\Skill-AI` |
 | Ôn tập | Tab **Ôn tập**, lịch 1 → 3 → 7 → 18 ngày |
 | Xuất toàn bộ | **Xuất TẤT CẢ (.zip)**, file nằm ở `F:\NaoThu2\Xuat` |
+
+**An toàn dữ liệu:** sửa trong Não thứ 2 chỉ đổi đúng các dòng tiêu đề, loại, thẻ, nguồn, lịch ôn. Các dòng khác ở phần đầu file (do Obsidian, AI tạo) giữ nguyên. Nếu AI hoặc Obsidian vừa sửa ghi chú trong lúc anh đang mở, phần mềm báo và không ghi đè. Bấm ôn tập chỉ đổi lịch ôn, không đụng nội dung.
 
 **Bộ não 3D:** mỗi chấm bay quanh là 1 ghi chú. Đường sáng nối các ghi chú có liên kết. Nạp càng nhiều thì não càng dày. Rê chuột để xem tên, bấm để mở.
 

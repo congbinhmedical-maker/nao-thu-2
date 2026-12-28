@@ -27,7 +27,8 @@ DNA_DIR = "3-Tham-khao/DNA"
 TRASH = "4-Luu-tru/_Da-xoa"
 CONVERT_EXT = (".docx", ".pdf", ".pptx", ".xlsx", ".xls", ".html", ".htm", ".csv", ".epub", ".msg", ".xml", ".ipynb")
 KNOWN = ["title", "type", "tags", "nguon", "cap-nhat", "due", "ivl"]
-LOCK = threading.Lock()
+LOCK = threading.Lock()          # ghi chú
+UPD_LOCK = threading.Lock()      # cập nhật (tách riêng để kiểm tra cập nhật không chặn việc lưu ghi chú)
 
 
 # ---------------- cấu hình ----------------
@@ -55,6 +56,65 @@ def default_root():
     return str(Path.home() / BASE_NAME / "DuLieu")
 
 
+SKIP_DIRS = {"phanmem", "hethong", "ketnoiai", "xuat", "python", "site-packages", "node_modules"}
+PARA_DIRS = ["0-Hop-thu", "1-Du-an", "2-Mang-phu-trach", "3-Tham-khao", "4-Luu-tru", "_Tep-goc"]
+
+
+def sanitize_root(root):
+    """Bản cài: kho kiến thức LUÔN là F:\\NaoThu2\\DuLieu, không bao giờ là thư mục chứa phần mềm."""
+    r = Path(root).expanduser()
+    if not GOC:
+        if (r / "PhanMem").is_dir() or (r / "bonao.py").exists():
+            raise ValueError("Không chọn thư mục chứa phần mềm làm nơi lưu. Hãy chọn thư mục DuLieu.")
+        return r
+    data = GOC / "DuLieu"
+    try:
+        rr, g, dd = r.resolve(), GOC.resolve(), data.resolve()
+    except OSError:
+        return data
+    if rr == dd or dd in rr.parents:      # trong DuLieu: đúng
+        return r
+    if rr == g or g in rr.parents or rr in g.parents or (rr / "PhanMem").is_dir():
+        return data                        # thư mục phần mềm, thư mục con khác, hoặc cả ổ: về DuLieu
+    return r
+
+
+def merge_move(src: Path, dst: Path):
+    """Chuyển src vào dst, không ghi đè: trùng tên khác nội dung thì thêm -2, -3..."""
+    for f in sorted(src.rglob("*")):
+        if not f.is_file():
+            continue
+        t = dst / f.relative_to(src)
+        t.parent.mkdir(parents=True, exist_ok=True)
+        if t.exists():
+            if t.read_bytes() == f.read_bytes():
+                f.unlink()
+                continue
+            i = 2
+            while (t.with_name(f"{t.stem}-{i}{t.suffix}")).exists():
+                i += 1
+            t = t.with_name(f"{t.stem}-{i}{t.suffix}")
+        shutil.move(str(f), str(t))
+    shutil.rmtree(src, ignore_errors=True)
+
+
+def migrate_stray():
+    """Sửa hậu quả của việc từng lấy F:\\NaoThu2 làm kho: gom ghi chú về DuLieu, file xuất về Xuat."""
+    if not GOC:
+        return
+    data, moved = GOC / "DuLieu", []
+    for d in PARA_DIRS:
+        if (GOC / d).is_dir():
+            merge_move(GOC / d, data / d)
+            moved.append(d)
+    stray = GOC.parent / (GOC.name + "-Xuat")
+    if stray.is_dir():
+        merge_move(stray, GOC / "Xuat")
+        moved.append(str(stray))
+    if moved:
+        print("Đã gom về đúng chỗ:", ", ".join(moved))
+
+
 def check_root(root, nt=None):
     """Chỉ cho phép thư mục nằm trên ổ DRIVE (áp dụng trên Windows)."""
     nt = (os.name == "nt") if nt is None else nt
@@ -69,6 +129,8 @@ def check_root(root, nt=None):
 
 def export_dir(root: Path) -> Path:
     """File xuất nằm cạnh dữ liệu, cùng thư mục gốc: F:\\NaoThu2\\Xuat."""
+    if GOC:
+        return GOC / "Xuat"
     if root.name.lower() == "dulieu":
         return root.parent / "Xuat"
     return root.parent / (root.name + "-Xuat")
@@ -137,7 +199,9 @@ def parse_note(text):
                     continue
                 key, val = km.group(1), km.group(2)
                 if val.startswith("[") and val.endswith("]"):
-                    meta[key] = [_scalar(x) for x in val[1:-1].split(",") if x.strip()]
+                    meta[key] = [(dq.replace('\\"', '"') if dq or sq == "" and not pl else sq or pl.strip())
+                                 for dq, sq, pl in re.findall(r'\s*(?:"((?:[^"\\]|\\.)*)"|\'([^\']*)\'|([^,]+))\s*(?:,|$)', val[1:-1])
+                                 if (dq or sq or pl.strip())]
                 elif val == "":
                     meta[key] = []
                 else:
@@ -147,7 +211,8 @@ def parse_note(text):
 
 def _yaml_val(v):
     if isinstance(v, list):
-        return "[" + ", ".join(str(x) for x in v) + "]"
+        q = lambda x: '"' + str(x).replace('"', '\\"') + '"' if re.search(r"[,\[\]:#'\"{}]|^\s|\s$", str(x)) else str(x)
+        return "[" + ", ".join(q(x) for x in v) + "]"
     s = str(v)
     if s == "" or re.search(r"[:#\[\]{}]|^[\s'\"-]", s):
         return '"' + s.replace('"', '\\"') + '"'
@@ -158,6 +223,34 @@ def dump_note(meta, body):
     keys = [k for k in KNOWN if k in meta] + [k for k in meta if k not in KNOWN]
     lines = [f"{k}: {_yaml_val(meta[k])}" for k in keys if meta[k] not in (None, "") or k == "tags"]
     return "---\n" + "\n".join(lines) + "\n---\n\n" + body.strip() + "\n"
+
+
+def write_atomic(p: Path, text: str):
+    """Ghi an toàn: ghi ra file tạm rồi thay một lần (mất điện giữa chừng không làm hỏng ghi chú). Luôn xuống dòng kiểu \\n."""
+    tmp = p.with_name(f".{p.name}.{os.getpid()}.tmp")
+    with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(text.replace("\r\n", "\n"))
+    os.replace(tmp, p)
+
+
+def patch_frontmatter(text: str, updates: dict) -> str:
+    """Chỉ thay đúng các khóa được sửa; mọi dòng khác ở phần đầu (của Obsidian, basic-memory, AI...) giữ nguyên."""
+    m = re.match(r"^---\s*\n(.*?)\n---\s*(?:\n|$)", text, re.S)
+    if not m:
+        return None
+    lines = m.group(1).split("\n")
+    for k, v in updates.items():
+        new = f"{k}: {_yaml_val(v)}" if v not in (None, "") or k == "tags" else None
+        i = next((j for j, l in enumerate(lines) if re.match(rf"^{re.escape(k)}:(\s|$)", l)), None)
+        if i is None:
+            if new:
+                lines.append(new)
+            continue
+        e = i + 1
+        while e < len(lines) and (lines[e].startswith((" ", "\t")) or re.match(r"^-\s", lines[e])):
+            e += 1
+        lines[i:e] = [new] if new else []
+    return "---\n" + "\n".join(lines) + "\n---\n"
 
 
 # ---------------- tiện ích ----------------
@@ -192,6 +285,10 @@ def folder_of_type(t) -> str:
             "skill": SKILL_DIR}.get(str(t or "").replace("_", "-"), INBOX)
 
 
+class ConflictError(Exception):
+    pass
+
+
 class Store:
     def __init__(self, root):
         self.root = Path(root).resolve()
@@ -205,7 +302,7 @@ class Store:
     def md_files(self):
         for p in self.root.rglob("*.md"):
             rel = p.relative_to(self.root)
-            if any(part.startswith((".", "_")) for part in rel.parts):
+            if any(part.startswith((".", "_")) or part.lower() in SKIP_DIRS for part in rel.parts):
                 continue
             # trong 1 skill chỉ hiện SKILL.md; file kèm theo (tài liệu, script) là một phần của skill
             if p.name != "SKILL.md" and SKILL_DIR in rel.as_posix() and any(
@@ -273,35 +370,57 @@ class Store:
         if not title:
             raise ValueError("Thiếu tiêu đề")
         folder = (d.get("folder") or INBOX).strip("/")
+        if any(x.startswith((".", "_")) for x in folder.split("/") if x):
+            raise ValueError("Thư mục không hợp lệ")
         self.safe(folder).mkdir(parents=True, exist_ok=True)
-        meta, old = {}, None
+        old, text = None, None
         if d.get("id"):
+            if not str(d["id"]).lower().endswith(".md") or any(
+                    x.startswith((".", "_")) for x in str(d["id"]).split("/")):
+                raise ValueError("Chỉ sửa được ghi chú .md")
             old = self.safe(d["id"])
             if old.exists():
-                text = old.read_text("utf-8", errors="replace")
-                meta, _ = parse_note(text)
+                # Chống ghi đè: nếu AI/Obsidian vừa sửa file sau lúc anh mở thì không ghi đè
+                base = d.get("base")
+                if base:
+                    cur = datetime.fromtimestamp(old.stat().st_mtime).isoformat(timespec="seconds")
+                    if cur > str(base):
+                        raise ConflictError("Ghi chú vừa được AI hoặc Obsidian sửa. Hãy tải lại rồi sửa tiếp, để không mất nội dung mới.")
+                text = old.read_text("utf-8", errors="replace").replace("\r\n", "\n")
+                if d.get("review_only"):   # nút ôn tập: chỉ đổi lịch ôn, không đụng nội dung
+                    upd = {"due": d.get("due", ""), "ivl": int(d.get("ivl") or 1)}
+                    head = patch_frontmatter(text, upd)
+                    if head is None:
+                        write_atomic(old, dump_note(upd, text))
+                    else:
+                        m = re.match(r"^---\s*\n.*?\n---\s*(?:\n|$)", text, re.S)
+                        write_atomic(old, head + text[m.end():])
+                    return self.to_json(old, old.relative_to(self.root))
                 if old.name == "SKILL.md":
                     # Giữ nguyên phần đầu của skill để AI vẫn nạp được, chỉ thay nội dung
                     m = re.match(r"^---\s*\n.*?\n---\s*\n", text, re.S)
                     head = m.group(0) if m else ""
-                    old.write_text(head.rstrip("\n") + "\n\n" + d.get("body", "").strip() + "\n", "utf-8")
+                    write_atomic(old, head.rstrip("\n") + "\n\n" + d.get("body", "").strip() + "\n")
                     return self.to_json(old, old.relative_to(self.root))
-        meta.update({
+        upd = {
             "title": title,
             "type": d.get("type") or "kien-thuc",
             "tags": [str(t).strip().lstrip("#") for t in d.get("tags", []) if str(t).strip()],
             "nguon": d.get("source", ""),
             "cap-nhat": date.today().isoformat(),
-        })
+        }
         if d.get("due"):
-            meta["due"] = d["due"]
+            upd["due"] = d["due"]
         if d.get("ivl"):
-            meta["ivl"] = int(d["ivl"])
+            upd["ivl"] = int(d["ivl"])
+        body = str(d.get("body", "")).replace("\r\n", "\n")
+        head = patch_frontmatter(text, upd) if text else None
+        out = (head + "\n" + body.strip() + "\n") if head else dump_note(upd, body)
         if old and old.exists() and old.parent == self.safe(folder):
             target = old
         else:
             target = self.unique(folder, slug(title))
-        target.write_text(dump_note(meta, d.get("body", "")), "utf-8")
+        write_atomic(target, out)
         if old and old.exists() and old != target:
             old.unlink()
         return self.to_json(target, target.relative_to(self.root))
@@ -314,9 +433,10 @@ class Store:
         trash.mkdir(parents=True, exist_ok=True)
         if p.name == "SKILL.md":
             p = p.parent   # xóa skill = chuyển cả thư mục skill vào thùng rác
-        dest = trash / p.name
-        if dest.exists():
-            dest = trash / f"{p.stem}-{int(time.time())}{p.suffix}"
+        dest, i = trash / p.name, 2
+        while dest.exists():
+            dest = trash / f"{p.stem}-{i}{p.suffix}"
+            i += 1
         shutil.move(str(p), str(dest))
 
     def import_files(self, files, target=""):
@@ -330,14 +450,25 @@ class Store:
             pth = str(f.get("path") or f.get("name") or "").replace("\\", "/")
             if pth.split("/")[-1] == "SKILL.md":
                 roots.add(pth.rsplit("/", 1)[0] if "/" in pth else "")
-        rest = []
+        rest, skill_dirs = [], {}
         for f in files:
             pth = str(f.get("path") or f.get("name") or "").replace("\\", "/")
             root = max((r for r in roots if r == "" or pth.startswith(r + "/")), key=len, default=None)
             if root is None:
                 rest.append(f)
                 continue
-            skill_name = slug(root.split("/")[-1]) if root else "skill-" + date.today().isoformat()
+            if root not in skill_dirs:
+                if root:
+                    nm = slug(root.split("/")[-1])
+                else:
+                    c = str(f.get("content", ""))
+                    mm = re.search(r"^name:\s*(.+)$", c, re.M)
+                    nm = slug(_scalar(mm.group(1))) if mm else "skill-" + date.today().isoformat()
+                cand, i = nm, 2
+                while self.safe(f"{SKILL_DIR}/{cand}").exists():
+                    cand = f"{nm}-{i}"; i += 1
+                skill_dirs[root] = cand
+            skill_name = skill_dirs[root]
             relp = pth[len(root) + 1:] if root else pth.split("/")[-1]
             dest = self.safe(f"{SKILL_DIR}/{skill_name}/{relp}")
             dest.parent.mkdir(parents=True, exist_ok=True)
@@ -363,13 +494,15 @@ class Store:
                 errors.append(f"{name}: {e}")
                 skipped += 1
                 continue
-            keep = self.safe(f"_Tep-goc/{date.today().isoformat()}/{name}")
-            keep.parent.mkdir(parents=True, exist_ok=True)
-            keep.write_bytes(data)
             title = Path(name).stem
             if title.lower() in have:
                 skipped += 1
                 continue
+            keep, i = self.safe(f"_Tep-goc/{date.today().isoformat()}/{name}"), 2
+            while keep.exists():
+                keep = keep.with_name(f"{Path(name).stem}-{i}{Path(name).suffix}"); i += 1
+            keep.parent.mkdir(parents=True, exist_ok=True)
+            keep.write_bytes(data)
             folder = target or INBOX
             ntype = "dna" if (folder.startswith(DNA_DIR) or ("dna" in name.lower() and folder == INBOX)) else type_of_folder(folder)
             if ntype == "dna" and folder == INBOX:
@@ -395,7 +528,7 @@ class Store:
             if not str(f.get("name", "")).lower().endswith((".md", ".markdown", ".txt", ".json")):
                 skipped += 1
                 continue
-            name, content = str(f.get("name", "")), str(f.get("content", ""))
+            name, content = str(f.get("name", "")), str(f.get("content", "")).replace("\r\n", "\n")
             if name.lower().endswith(".json"):
                 try:
                     data = json.loads(content)
@@ -403,6 +536,9 @@ class Store:
                 except Exception:
                     continue
                 for n in notes:
+                    if not isinstance(n, dict):
+                        skipped += 1
+                        continue
                     t = str(n.get("title", "")).strip()
                     if not t or t.lower() in have:
                         skipped += 1
@@ -433,13 +569,16 @@ class Store:
             have.add(title.lower()); added += 1
         return {"added": added, "skipped": skipped, "errors": errors[:5]}
 
-    def export_zip(self):
-        buf = io.BytesIO()
-        with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
-            for p in self.root.rglob("*"):
-                if p.is_file():
-                    z.write(p, p.relative_to(self.root).as_posix())
-        return buf.getvalue()
+    def export_zip(self, f: Path):
+        tmp = f.with_name(f.name + ".tam")
+        try:
+            with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED, strict_timestamps=False) as z:
+                for p in self.root.rglob("*"):
+                    if p.is_file() and not p.name.endswith(".tmp"):
+                        z.write(p, p.relative_to(self.root).as_posix())
+            os.replace(tmp, f)
+        finally:
+            tmp.unlink(missing_ok=True)
 
 
 STORE: Store = None  # type: ignore
@@ -467,6 +606,15 @@ def run_cau_hinh(flag):
     return subprocess.run([sys.executable, str(script), str(GOC), flag], capture_output=True, text=True,
                           encoding="utf-8", errors="replace", timeout=60,
                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+
+
+_AI_CACHE = {"t": 0.0, "v": None}
+
+
+def ai_status_cached(ttl=30):
+    if _AI_CACHE["v"] is None or time.time() - _AI_CACHE["t"] > ttl:
+        _AI_CACHE["v"], _AI_CACHE["t"] = ai_status(), time.time()
+    return _AI_CACHE["v"]
 
 
 def ai_status():
@@ -593,20 +741,34 @@ def check_update(download=True):
 def backup_before_update(keep=3):
     """Sao lưu nguyên thư mục dữ liệu ra Xuat/_SaoLuu trước khi cập nhật. Cập nhật không bao giờ ghi vào DuLieu."""
     try:
-        root = Path(load_config().get("root") or default_root())
+        root = sanitize_root(load_config().get("root") or default_root())
         if not root.is_dir():
             return True   # chưa có dữ liệu thì không có gì để mất
         dst = export_dir(root) / "_SaoLuu"
         dst.mkdir(parents=True, exist_ok=True)
         f = dst / f"truoc-cap-nhat_{local_version()}_{datetime.now().strftime('%Y%m%d-%H%M%S')}.zip"
-        with zipfile.ZipFile(f, "w", zipfile.ZIP_DEFLATED) as z:
-            for p in root.rglob("*"):
-                if p.is_file() and "_tam" not in p.relative_to(root).parts:
-                    z.write(p, p.relative_to(root).as_posix())
-        with zipfile.ZipFile(f) as z:          # kiểm tra file sao lưu đọc lại được
-            if z.testzip() is not None:
-                return False
-        for old in sorted(dst.glob("truoc-cap-nhat_*.zip"))[:-keep]:
+        try:
+            with zipfile.ZipFile(f, "w", zipfile.ZIP_DEFLATED, strict_timestamps=False) as z:
+                for p in root.rglob("*"):
+                    if p.is_file() and "_tam" not in p.relative_to(root).parts:
+                        z.write(p, p.relative_to(root).as_posix())
+            with zipfile.ZipFile(f) as z:          # kiểm tra file sao lưu đọc lại được
+                if z.testzip() is not None:
+                    raise IOError("file sao lưu hỏng")
+        except Exception:
+            f.unlink(missing_ok=True)
+            raise
+        for old in dst.glob("truoc-cap-nhat_*.zip"):   # bản sao lưu cũ lỡ chứa cả phần mềm: bỏ cho nhẹ ổ
+            if old != f:
+                try:
+                    with zipfile.ZipFile(old) as z:
+                        if any(n.startswith(("PhanMem/", "HeThong/")) for n in z.namelist()):
+                            old.unlink()
+                except Exception:
+                    pass
+        others = sorted((x for x in dst.glob("truoc-cap-nhat_*.zip") if x != f),
+                        key=lambda x: x.stat().st_mtime, reverse=True)
+        for old in others[keep - 1:]:          # giữ bản vừa làm + (keep-1) bản mới nhất trước đó
             old.unlink()
         print("Đã sao lưu dữ liệu:", f)
         return True
@@ -618,6 +780,10 @@ def backup_before_update(keep=3):
 def apply_staged():
     """Chạy lúc khởi động: nếu có bản mới đã tải sẵn thì thay vào. Trả về True nếu đã thay."""
     if not (UPD_READY / "VERSION").is_file():
+        return False
+    staged = (UPD_READY / "VERSION").read_text("utf-8").strip()
+    if vtuple(staged) <= vtuple(local_version()):   # bản tải sẵn cũ hơn bản đang chạy: bỏ, không hạ cấp
+        shutil.rmtree(UPD_DIR, ignore_errors=True)
         return False
     if not backup_before_update():
         print("Không sao lưu được dữ liệu nên CHƯA cập nhật (an toàn trước hết).")
@@ -661,7 +827,8 @@ def auto_update_loop():
         return
     time.sleep(5)
     while True:
-        check_update(download=True)
+        with UPD_LOCK:
+            check_update(download=True)
         time.sleep(6 * 3600)
 
 
@@ -688,15 +855,18 @@ class Handler(BaseHTTPRequestHandler):
         return json.loads(self.rfile.read(n) or b"{}")
 
     def guard(self):
-        # Chỉ nhận yêu cầu từ chính máy này, chặn trang web lạ gọi vào
+        # Chỉ nhận yêu cầu từ chính máy này, chặn trang web lạ gọi vào (kể cả kiểu DNS rebinding)
         origin = self.headers.get("Origin")
         host = self.headers.get("Host", "")
-        if origin and urlparse(origin).netloc != host:
+        port = self.server.server_address[1]
+        if host not in (f"127.0.0.1:{port}", f"localhost:{port}") or (origin and urlparse(origin).netloc != host):
             self.send(403, {"error": "Từ chối"})
             return False
         return True
 
     def do_GET(self):
+        if not self.guard():
+            return
         u = urlparse(self.path)
         try:
             if u.path == "/api/notes":
@@ -707,7 +877,7 @@ class Handler(BaseHTTPRequestHandler):
                                        "today": date.today().isoformat(), "version": local_version(), "auto_update": load_config().get("tu_cap_nhat") is not False,
                                        "update": UPD_STATE})
             if u.path == "/api/ai":
-                return self.send(200, ai_status())
+                return self.send(200, ai_status_cached())
             if u.path == "/api/stamp":   # dấu thay đổi: giao diện tự tải lại khi AI hoặc Obsidian sửa file
                 n, m = 0, 0.0
                 for p, _ in STORE.md_files():
@@ -730,6 +900,33 @@ class Handler(BaseHTTPRequestHandler):
         u = urlparse(self.path)
         try:
             d = self.body_json()
+            if u.path == "/api/ai":
+                _AI_CACHE["v"] = None
+                return self.send(200, ai_action(d.get("action", "")))
+            if u.path == "/api/update":
+                act = d.get("action", "check")
+                if act == "check":
+                    if not UPD_LOCK.acquire(blocking=False):
+                        return self.send(200, UPD_STATE)
+                    try:
+                        return self.send(200, check_update(download=True))
+                    finally:
+                        UPD_LOCK.release()
+                if act == "restart":
+                    if not (UPD_READY / "VERSION").is_file():
+                        raise ValueError("Chưa có bản mới đã tải.")
+                    self.send(200, {"ok": True})
+                    def bye():
+                        time.sleep(0.5)
+                        relaunch(["--restart", "--no-browser"])   # bản mới tự chờ cổng trống
+                        SERVER.server_close()
+                        os._exit(0)
+                    threading.Thread(target=bye, daemon=True).start()
+                    return
+                if act in ("on", "off"):
+                    cfg = load_config(); cfg["tu_cap_nhat"] = act == "on"; save_config(cfg)
+                    return self.send(200, {"ok": True})
+                raise ValueError("Thao tác không hợp lệ")
             with LOCK:
                 if u.path == "/api/notes":
                     return self.send(200, STORE.save(d))
@@ -737,41 +934,25 @@ class Handler(BaseHTTPRequestHandler):
                     out = export_dir(STORE.root)
                     out.mkdir(parents=True, exist_ok=True)
                     f = out / f"bo-nao-{datetime.now().strftime('%Y-%m-%d_%H%M')}.zip"
-                    f.write_bytes(STORE.export_zip())
+                    STORE.export_zip(f)
                     return self.send(200, {"file": str(f), "size": f.stat().st_size})
                 if u.path == "/api/import":
                     return self.send(200, STORE.import_files(d.get("files", []), d.get("target", "")))
-                if u.path == "/api/ai":
-                    return self.send(200, ai_action(d.get("action", "")))
-                if u.path == "/api/update":
-                    act = d.get("action", "check")
-                    if act == "check":
-                        return self.send(200, check_update(download=True))
-                    if act == "restart":
-                        if not (UPD_READY / "VERSION").is_file():
-                            raise ValueError("Chưa có bản mới đã tải.")
-                        self.send(200, {"ok": True})
-                        def bye():
-                            time.sleep(0.5)
-                            relaunch(["--restart", "--no-browser"])   # bản mới tự chờ cổng trống
-                            SERVER.server_close()
-                            os._exit(0)
-                        threading.Thread(target=bye, daemon=True).start()
-                        return
-                    if act in ("on", "off"):
-                        cfg = load_config(); cfg["tu_cap_nhat"] = act == "on"; save_config(cfg)
-                        return self.send(200, {"ok": True})
-                    raise ValueError("Thao tác không hợp lệ")
                 if u.path == "/api/root":
                     root = Path(d.get("root", "")).expanduser()
                     if not str(d.get("root", "")).strip():
                         raise ValueError("Thiếu đường dẫn")
                     check_root(d.get("root", ""))
+                    if GOC and root.resolve() != (GOC / "DuLieu").resolve() and (GOC / "DuLieu").resolve() not in root.resolve().parents:
+                        raise ValueError(f"Chỉ được lưu trong {GOC / 'DuLieu'} (một chỗ duy nhất trên ổ {DRIVE}).")
+                    root = sanitize_root(root)
                     prepare_root(root)
                     STORE = Store(root)
                     save_config({**load_config(), "root": str(STORE.root)})
                     return self.send(200, {"root": str(STORE.root)})
             return self.send(404, {"error": "Không có"})
+        except ConflictError as e:
+            return self.send(409, {"error": str(e)})
         except ValueError as e:
             return self.send(400, {"error": str(e)})
         except Exception as e:
@@ -845,7 +1026,8 @@ def main():
             if a.root:
                 sys.exit(1)
             root = None
-    root = Path(root).expanduser()
+    root = sanitize_root(root)
+    migrate_stray()
     prepare_root(root)
     STORE = Store(root)
     save_config({**load_config(), "root": str(STORE.root)})
