@@ -52,6 +52,10 @@ FunctionEnd
 
 Section "Não thứ 2 (bắt buộc)" SecMain
   SectionIn RO
+  ; Tắt Não thứ 2 đang chạy (chỉ các tiến trình Python nằm trong thư mục cài) để chép đè không bị khóa file
+  DetailPrint "Đang tắt Não thứ 2 đang chạy (nếu có)..."
+  nsExec::ExecToLog 'powershell -NoProfile -ExecutionPolicy Bypass -Command "Get-Process python,pythonw,basic-memory -ErrorAction SilentlyContinue | Where-Object { $$_.Path -like \"$INSTDIR\*\" } | Stop-Process -Force"'
+  Sleep 1500
   RMDir /r "$INSTDIR\PhanMem\_capnhat"   ; bỏ bản cập nhật tải dở/cũ: cài bản đầy đủ là bản mới nhất
   SetOutPath "$INSTDIR\PhanMem"
   File "${APP}\bonao.py"
